@@ -8,8 +8,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.qori.app.data.RetrofitClient
-import com.qori.app.data.UpdateProfileRequest
+import com.qori.app.data.remote.RetrofitClient
+import com.qori.app.data.model.UpdateProfileRequest
 import kotlinx.coroutines.launch
 import java.io.IOException
 

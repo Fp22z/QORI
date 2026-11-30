@@ -1,4 +1,4 @@
-package com.qori.app.data
+package com.qori.app.data.model
 
 // HU12 - Perfil: GET y PATCH /perfil
 data class ProfileResponse(

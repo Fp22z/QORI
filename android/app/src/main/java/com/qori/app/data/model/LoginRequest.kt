@@ -1,4 +1,4 @@
-package com.qori.app.data
+package com.qori.app.data.model
 
 data class LoginRequest(
     val correo: String,

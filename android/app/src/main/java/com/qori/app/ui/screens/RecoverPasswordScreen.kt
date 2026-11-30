@@ -13,9 +13,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.google.gson.JsonParser
-import com.qori.app.data.RecoveryRequest
-import com.qori.app.data.ResetPasswordRequest
-import com.qori.app.data.RetrofitClient
+import com.qori.app.data.model.RecoveryRequest
+import com.qori.app.data.model.ResetPasswordRequest
+import com.qori.app.data.remote.RetrofitClient
 import kotlinx.coroutines.launch
 import java.io.IOException
 

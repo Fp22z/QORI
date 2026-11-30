@@ -1,5 +1,25 @@
-package com.qori.app.data
+package com.qori.app.data.remote
 
+import com.qori.app.data.model.AccountBalance
+import com.qori.app.data.model.AccountResponse
+import com.qori.app.data.model.BalancesResponse
+import com.qori.app.data.model.CategoryResponse
+import com.qori.app.data.model.CreateAccountRequest
+import com.qori.app.data.model.CreateAccountResponse
+import com.qori.app.data.model.CreateExpenseRequest
+import com.qori.app.data.model.CreateIncomeRequest
+import com.qori.app.data.model.ExpenseResponse
+import com.qori.app.data.model.IncomeResponse
+import com.qori.app.data.model.LoginRequest
+import com.qori.app.data.model.LoginResponse
+import com.qori.app.data.model.ProfileResponse
+import com.qori.app.data.model.RecoveryRequest
+import com.qori.app.data.model.RecoveryResponse
+import com.qori.app.data.model.RegistroRequest
+import com.qori.app.data.model.RegistroResponse
+import com.qori.app.data.model.ResetPasswordRequest
+import com.qori.app.data.model.UpdateProfileRequest
+import com.qori.app.data.model.UsuarioResponse
 import retrofit2.Call
 import retrofit2.http.Body
 import retrofit2.http.GET

@@ -5,13 +5,14 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.qori.app.data.BalancesResponse
-import com.qori.app.data.RetrofitClient
-import java.io.IOException
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.qori.app.viewmodel.BalancesViewModel
 import java.math.BigDecimal
 import java.util.Locale
 
@@ -20,25 +21,17 @@ import java.util.Locale
 // Solo cuentan los movimientos confirmados. Soles y dólares nunca se suman.
 @Composable
 fun BalancesScreen(token: String, onBack: () -> Unit) {
-    var data by remember { mutableStateOf<BalancesResponse?>(null) }
-    var error by remember { mutableStateOf("") }
-    var attempt by remember { mutableIntStateOf(0) }
+    val balancesViewModel: BalancesViewModel = viewModel()
+    val data = balancesViewModel.balances
+    val error = balancesViewModel.error
 
     BackHandler(onBack = onBack)
-    LaunchedEffect(token, attempt) {
-        data = null
-        error = ""
-        try {
-            val response = RetrofitClient.apiService.listBalances(token)
-            val body = response.body()
-            if (response.isSuccessful && body != null) {
-                data = body
-            } else {
-                error = if (response.code() == 401) "Tu sesión expiró. Vuelve a iniciar sesión."
-                else "No se pudieron cargar los saldos."
-            }
-        } catch (_: IOException) {
-            error = "No hay conexión con el servidor."
+    LaunchedEffect(token) {
+        balancesViewModel.cargarSaldos(token)
+    }
+    DisposableEffect(balancesViewModel) {
+        onDispose {
+            balancesViewModel.limpiarConsulta()
         }
     }
 
@@ -60,7 +53,7 @@ fun BalancesScreen(token: String, onBack: () -> Unit) {
         when {
             error.isNotEmpty() -> item {
                 Text(error, color = MaterialTheme.colorScheme.error)
-                TextButton(onClick = { attempt++ }) { Text("Reintentar") }
+                TextButton(onClick = { balancesViewModel.cargarSaldos(token) }) { Text("Reintentar") }
             }
             current == null -> item { CircularProgressIndicator() }
             current.accounts.isEmpty() -> item {

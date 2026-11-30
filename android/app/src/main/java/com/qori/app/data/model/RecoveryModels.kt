@@ -1,4 +1,4 @@
-package com.qori.app.data
+package com.qori.app.data.model
 
 // HU11 - Recuperar contraseña: POST /recuperacion/solicitar y /recuperacion/restablecer
 data class RecoveryRequest(

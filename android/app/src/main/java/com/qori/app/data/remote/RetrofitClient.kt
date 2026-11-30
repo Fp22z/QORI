@@ -1,4 +1,4 @@
-package com.qori.app.data
+package com.qori.app.data.remote
 
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory

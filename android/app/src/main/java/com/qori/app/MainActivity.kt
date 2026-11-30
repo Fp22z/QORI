@@ -5,10 +5,9 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
-import com.qori.app.data.LoginRequest
-import com.qori.app.data.LoginResponse
-import com.qori.app.data.RetrofitClient
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.qori.app.ui.screens.AccountsScreen
 import com.qori.app.ui.screens.BalancesScreen
 import com.qori.app.ui.screens.ExpenseScreen
@@ -21,14 +20,10 @@ import com.qori.app.ui.screens.HomeScreen
 import com.qori.app.ui.screens.LoginScreen
 import com.qori.app.ui.screens.RegistroScreen
 import com.qori.app.ui.theme.ProyectoQoriTheme
-import retrofit2.Call
-import retrofit2.Callback
-import retrofit2.Response
-import com.qori.app.data.UsuarioResponse
+import com.qori.app.viewmodel.AuthViewModel
 
 class MainActivity : ComponentActivity() {
 
-    private val usuarioActual = mutableStateOf<LoginResponse?>(null)
     private val pantallaActual = mutableStateOf("login")
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -39,7 +34,20 @@ class MainActivity : ComponentActivity() {
         setContent {
             ProyectoQoriTheme {
 
-                val usuario = usuarioActual.value
+                val authViewModel: AuthViewModel = viewModel()
+                val usuario = authViewModel.usuarioActual
+                val aviso = authViewModel.aviso
+
+                LaunchedEffect(aviso) {
+                    if (aviso != null) {
+                        if (aviso == AuthViewModel.Aviso.SESION_CERRADA) {
+                            pantallaActual.value = "login"
+                        }
+                        val duracion = if (aviso.breve) Toast.LENGTH_SHORT else Toast.LENGTH_LONG
+                        Toast.makeText(this@MainActivity, aviso.mensaje, duracion).show()
+                        authViewModel.consumirAviso()
+                    }
+                }
 
                 if (usuario != null && pantallaActual.value == "expense") {
                     // HU09 - Registrar gasto
@@ -64,7 +72,7 @@ class MainActivity : ComponentActivity() {
                         correo = usuario.correo,
                         onBack = { pantallaActual.value = "home" },
                         onSaved = { nuevoNombre ->
-                            usuarioActual.value = usuario.copy(nombre = nuevoNombre)
+                            authViewModel.actualizarNombre(nuevoNombre)
                             Toast.makeText(this@MainActivity, "Perfil actualizado", Toast.LENGTH_SHORT).show()
                         }
                     )
@@ -77,7 +85,12 @@ class MainActivity : ComponentActivity() {
                         onCategories = { pantallaActual.value = "categories" }
                     )
                 } else if (usuario != null && pantallaActual.value == "categories") {
-                    CategoriesScreen("Bearer ${usuario.access_token}") { pantallaActual.value = "accounts" }
+                    CategoriesScreen(
+                        token = "Bearer ${usuario.access_token}",
+                        onBack = {
+                            pantallaActual.value = "accounts"
+                        }
+                    )
                 } else if (usuario != null && pantallaActual.value == "income") {
                     IncomeScreen(
                         token = "Bearer ${usuario.access_token}",
@@ -102,7 +115,7 @@ class MainActivity : ComponentActivity() {
                         nombre = usuario.nombre,
                         correo = usuario.correo,
                         onCerrarSesion = {
-                            cerrarSesion()
+                            authViewModel.cerrarSesion()
                         },
                         onOpenAccounts = { pantallaActual.value = "accounts" },
                         onOpenProfile = { pantallaActual.value = "profile" },
@@ -131,7 +144,7 @@ class MainActivity : ComponentActivity() {
 
                     LoginScreen(
                         onIniciarSesion = { correo, contrasena ->
-                            iniciarSesion(correo, contrasena)
+                            authViewModel.iniciarSesion(correo, contrasena)
                         },
                         onRegistrarse = {
                             pantallaActual.value = "registro"
@@ -144,149 +157,4 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
-
-    private fun iniciarSesion(
-        correo: String,
-        contrasena: String
-    ) {
-        val datos = LoginRequest(correo, contrasena)
-
-        RetrofitClient.apiService.iniciarSesion(datos)
-            .enqueue(object : Callback<LoginResponse> {
-
-                override fun onResponse(
-                    call: Call<LoginResponse>,
-                    response: Response<LoginResponse>
-                ) {
-                    if (response.isSuccessful) {
-
-                        val usuario = response.body()
-
-                        if (usuario != null) {
-                            verificarUsuario(usuario)
-                        }
-
-                    } else {
-                        Toast.makeText(
-                            this@MainActivity,
-                            "No se pudo iniciar sesión",
-                            Toast.LENGTH_LONG
-                        ).show()
-                    }
-                }
-
-                override fun onFailure(
-                    call: Call<LoginResponse>,
-                    t: Throwable
-                ) {
-                    Toast.makeText(
-                        this@MainActivity,
-                        "Error de conexión",
-                        Toast.LENGTH_LONG
-                    ).show()
-                }
-            })
-    }
-
-
-    private fun verificarUsuario(sesion: LoginResponse) {
-
-        val token = "Bearer ${sesion.access_token}"
-
-        RetrofitClient.apiService.obtenerUsuario(token)
-            .enqueue(object : Callback<UsuarioResponse> {
-
-                override fun onResponse(
-                    call: Call<UsuarioResponse>,
-                    response: Response<UsuarioResponse>
-                ) {
-                    if (response.isSuccessful) {
-
-                        val usuario = response.body()
-
-                        if (usuario != null) {
-                            usuarioActual.value = sesion.copy(
-                                nombre = usuario.nombre,
-                                correo = usuario.correo
-                            )
-
-                            Toast.makeText(
-                                this@MainActivity,
-                                "Usuario verificado correctamente",
-                                Toast.LENGTH_SHORT
-                            ).show()
-                        } else {
-                            mostrarErrorVerificacion()
-                        }
-
-                    } else {
-                        mostrarErrorVerificacion()
-                    }
-                }
-
-                override fun onFailure(
-                    call: Call<UsuarioResponse>,
-                    t: Throwable
-                ) {
-                    mostrarErrorVerificacion()
-                }
-            })
-    }
-
-    private fun mostrarErrorVerificacion() {
-        Toast.makeText(
-            this,
-            "No se pudo verificar la sesión",
-            Toast.LENGTH_LONG
-        ).show()
-    }
-
-
-
-    private fun cerrarSesion() {
-
-        val usuario = usuarioActual.value ?: return
-
-        val token = "Bearer ${usuario.access_token}"
-
-        RetrofitClient.apiService.cerrarSesion(token)
-            .enqueue(object : Callback<Map<String, String>> {
-
-                override fun onResponse(
-                    call: Call<Map<String, String>>,
-                    response: Response<Map<String, String>>
-                ) {
-                    if (response.isSuccessful) {
-
-                        usuarioActual.value = null
-                        pantallaActual.value = "login"
-
-                        Toast.makeText(
-                            this@MainActivity,
-                            "Sesión cerrada correctamente",
-                            Toast.LENGTH_SHORT
-                        ).show()
-
-                    } else {
-                        Toast.makeText(
-                            this@MainActivity,
-                            "No se pudo cerrar la sesión",
-                            Toast.LENGTH_LONG
-                        ).show()
-                    }
-                }
-
-                override fun onFailure(
-                    call: Call<Map<String, String>>,
-                    t: Throwable
-                ) {
-                    Toast.makeText(
-                        this@MainActivity,
-                        "Error de conexión al cerrar sesión",
-                        Toast.LENGTH_LONG
-                    ).show()
-                }
-            })
-    }
-
 }

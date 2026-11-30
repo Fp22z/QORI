@@ -26,3 +26,18 @@
 # Sistema operativo
 .DS_Store
 Thumbs.db
+
+# Respaldos y archivos temporales
+/android.zip
+/backend.zip
+*[Bb]ackup*.zip
+*[Rr]espaldo*.zip
+**/backups/**/*.zip
+**/respaldos/**/*.zip
+*.bak
+*.tmp
+*.temp
+*.swp
+*.swo
+*~
+.tmp/

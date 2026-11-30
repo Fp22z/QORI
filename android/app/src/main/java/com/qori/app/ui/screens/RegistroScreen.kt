@@ -1,6 +1,5 @@
 package com.qori.app.ui.screens
 
-import android.util.Patterns
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -16,7 +15,9 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -26,13 +27,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import com.qori.app.data.RegistroRequest
-import com.qori.app.data.RegistroResponse
-import com.qori.app.data.RetrofitClient
-import retrofit2.Call
-import retrofit2.Callback
-import retrofit2.Response
-import androidx.compose.material3.TextButton
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.qori.app.viewmodel.RegistroViewModel
 
 @Composable
 fun RegistroScreen(
@@ -46,8 +42,13 @@ fun RegistroScreen(
     var contrasena by remember { mutableStateOf("") }
     var confirmarContrasena by remember { mutableStateOf("") }
 
-    var cargando by remember { mutableStateOf(false) }
-    var mensaje by remember { mutableStateOf("") }
+    val registroViewModel: RegistroViewModel = viewModel()
+    val cargando = registroViewModel.cargando
+    val mensaje = registroViewModel.mensaje
+
+    LaunchedEffect(registroViewModel) {
+        registroViewModel.limpiarMensaje()
+    }
 
     Column(
         modifier = Modifier
@@ -104,78 +105,14 @@ fun RegistroScreen(
 
         Button(
             onClick = {
-
-                val nombreLimpio = nombre.trim()
-                val correoLimpio = correo.trim()
-
-                mensaje = when {
-                    nombreLimpio.isEmpty() ||
-                            correoLimpio.isEmpty() ||
-                            contrasena.isEmpty() ||
-                            confirmarContrasena.isEmpty() ->
-                        "Todos los campos son obligatorios."
-
-                    !Patterns.EMAIL_ADDRESS.matcher(correoLimpio).matches() ->
-                        "Ingrese un correo electrónico válido."
-
-                    contrasena.length < 8 ->
-                        "La contraseña debe tener al menos 8 caracteres."
-
-                    contrasena != confirmarContrasena ->
-                        "Las contraseñas no coinciden."
-
-                    else -> ""
-                }
-
-                if (mensaje.isNotEmpty()) {
-                    Toast.makeText(
-                        context,
-                        mensaje,
-                        Toast.LENGTH_LONG
-                    ).show()
-                } else {
-
-                    cargando = true
-
-                    val datos = RegistroRequest(
-                        nombre = nombreLimpio,
-                        correo = correoLimpio,
-                        contrasena = contrasena
-                    )
-
-                    RetrofitClient.apiService
-                        .registrarUsuario(datos)
-                        .enqueue(object : Callback<RegistroResponse> {
-
-                            override fun onResponse(
-                                call: Call<RegistroResponse>,
-                                response: Response<RegistroResponse>
-                            ) {
-                                cargando = false
-
-
-                                mensaje = when {
-                                    response.isSuccessful ->
-                                        response.body()?.mensaje
-                                            ?: "Solicitud de registro recibida."
-
-                                    response.code() == 429 ->
-                                        "Se alcanzó el límite de correos de confirmación. " +
-                                                "Inténtalo más tarde."
-
-                                    else ->
-                                        "No se pudo completar el registro."
-                                }
-                            }
-
-                            override fun onFailure(
-                                call: Call<RegistroResponse>,
-                                t: Throwable
-                            ) {
-                                cargando = false
-                                mensaje = "Error de conexión con el servidor."
-                            }
-                        })
+                val errorValidacion = registroViewModel.registrar(
+                    nombre,
+                    correo,
+                    contrasena,
+                    confirmarContrasena
+                )
+                if (errorValidacion != null) {
+                    Toast.makeText(context, errorValidacion, Toast.LENGTH_LONG).show()
                 }
             },
             enabled = !cargando,
