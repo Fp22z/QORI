@@ -5,7 +5,7 @@ from typing import Literal
 from zoneinfo import ZoneInfo
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
@@ -216,3 +216,106 @@ def get_confirmation(request_id: UUID, user_id: UUID = Depends(require_user_id))
         return ConfirmationResponse(resultado="INDETERMINADO")
 
     return ConfirmationResponse(resultado="REGISTRADO", **movimiento)
+
+
+class HistoryAccount(BaseModel):
+    id: UUID
+    name: str
+    currency: Literal["PEN", "USD"]
+
+
+class HistoryMovement(BaseModel):
+    id: UUID
+    type: Literal["INCOME", "EXPENSE"]
+    occurred_on: date
+    amount: Decimal
+    account: HistoryAccount
+    category: str | None
+    description: str | None
+
+
+class HistoryCursor(BaseModel):
+    occurred_on: date
+    id: UUID
+
+
+class HistoryResponse(BaseModel):
+    items: list[HistoryMovement]
+    next_cursor: HistoryCursor | None
+    accounts: list[HistoryAccount] | None
+
+
+@router.get("/movimientos", response_model=HistoryResponse)
+def list_movements(
+    user_id: UUID = Depends(require_user_id),
+    tipo: Literal["INCOME", "EXPENSE"] | None = None,
+    cuenta_id: UUID | None = None,
+    desde: date | None = None,
+    hasta: date | None = None,
+    antes_fecha: date | None = None,
+    antes_id: UUID | None = None,
+    limite: int = Query(default=20, ge=1, le=100),
+    incluir_cuentas: bool = False,
+):
+    if desde is not None and hasta is not None and desde > hasta:
+        raise HTTPException(422, "La fecha inicial debe ser anterior o igual a la fecha final.")
+    if (antes_fecha is None) != (antes_id is None):
+        raise HTTPException(422, "La página requiere la fecha y el identificador del último movimiento.")
+
+    filtros = ["t.user_id = :user_id", "t.status = 'CONFIRMED'"]
+    parametros = {"user_id": user_id, "cantidad": limite + 1}
+    for nombre, valor, condicion in (
+        ("tipo", tipo, "t.type = :tipo"),
+        ("cuenta_id", cuenta_id, "t.account_id = :cuenta_id"),
+        ("desde", desde, "t.occurred_on >= :desde"),
+        ("hasta", hasta, "t.occurred_on <= :hasta"),
+    ):
+        if valor is not None:
+            filtros.append(condicion)
+            parametros[nombre] = valor
+    if antes_fecha is not None:
+        filtros.append("(t.occurred_on, t.id) < (:antes_fecha, :antes_id)")
+        parametros.update(antes_fecha=antes_fecha, antes_id=antes_id)
+
+    # Solo se interpolan fragmentos SQL constantes. Los valores se pasan como parámetros.
+    condiciones = " AND ".join(filtros)
+    try:
+        with engine.connect() as connection:
+            rows = connection.execute(text(f"""
+                SELECT t.id, t.type, t.occurred_on, t.amount, t.description,
+                       a.id AS account_id, a.name AS account_name, a.currency,
+                       c.name AS category
+                FROM qori.transactions t
+                JOIN qori.accounts a ON a.id = t.account_id AND a.user_id = t.user_id
+                LEFT JOIN qori.categories c ON c.id = t.category_id AND c.type = t.type
+                     AND (c.is_system OR c.user_id = t.user_id)
+                WHERE {condiciones}
+                ORDER BY t.occurred_on DESC, t.id DESC
+                LIMIT :cantidad
+            """), parametros).mappings().all()
+
+            cuentas = None
+            if incluir_cuentas:
+                opciones = connection.execute(text("""
+                    SELECT id, name, currency
+                    FROM qori.accounts
+                    WHERE user_id = :user_id
+                    ORDER BY name, currency, id
+                """), {"user_id": user_id}).mappings()
+                cuentas = [HistoryAccount(**row) for row in opciones]
+    except SQLAlchemyError as error:
+        raise HTTPException(503, "No se pudo consultar el historial. Intenta nuevamente.") from error
+
+    items = [
+        HistoryMovement(
+            id=row["id"], type=row["type"], occurred_on=row["occurred_on"],
+            amount=row["amount"], description=row["description"], category=row["category"],
+            account=HistoryAccount(id=row["account_id"], name=row["account_name"], currency=row["currency"]),
+        )
+        for row in rows[:limite]
+    ]
+    siguiente = None
+    if len(rows) > limite:
+        ultimo = items[-1]
+        siguiente = HistoryCursor(occurred_on=ultimo.occurred_on, id=ultimo.id)
+    return HistoryResponse(items=items, next_cursor=siguiente, accounts=cuentas)

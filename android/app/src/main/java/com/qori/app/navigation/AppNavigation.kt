@@ -2,6 +2,12 @@ package com.qori.app.navigation
 
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -9,6 +15,8 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
@@ -21,6 +29,7 @@ import com.qori.app.repository.CategoriesRepository
 import com.qori.app.repository.ConfirmacionesPendientes
 import com.qori.app.repository.CreateAccountRepository
 import com.qori.app.repository.ExpenseRepository
+import com.qori.app.repository.HistorialRepository
 import com.qori.app.repository.IncomeRepository
 import com.qori.app.repository.ProfileRepository
 import com.qori.app.ui.screens.AccountsScreen
@@ -31,9 +40,11 @@ import com.qori.app.ui.screens.ExpenseScreen
 import com.qori.app.ui.screens.HomeScreen
 import com.qori.app.ui.screens.IncomeScreen
 import com.qori.app.ui.screens.LoginScreen
+import com.qori.app.ui.screens.MovimientosScreen
 import com.qori.app.ui.screens.ProfileScreen
 import com.qori.app.ui.screens.RecoverPasswordScreen
 import com.qori.app.ui.screens.RegistroScreen
+import com.qori.app.ui.screens.SeccionPendienteScreen
 import com.qori.app.viewmodel.AccountsViewModel
 import com.qori.app.viewmodel.AuthViewModel
 import com.qori.app.viewmodel.BalancesViewModel
@@ -41,6 +52,7 @@ import com.qori.app.viewmodel.CategoriesViewModel
 import com.qori.app.viewmodel.ConfirmacionAnteriorViewModel
 import com.qori.app.viewmodel.CreateAccountViewModel
 import com.qori.app.viewmodel.ExpenseViewModel
+import com.qori.app.viewmodel.HistorialViewModel
 import com.qori.app.viewmodel.IncomeViewModel
 import com.qori.app.viewmodel.ProfileViewModel
 
@@ -112,10 +124,6 @@ private fun PantallasPrivadas(
     val usuarioId = sesion.usuarioId
     val generacion = sesion.generacion
 
-    fun navegar(destino: Pantalla) {
-        if (authViewModel.sesionVigente(generacion)) pantallaActual.value = destino
-    }
-
     // Conserva las claves de Activity del formato anterior de confirmaciones.
     val ingresosAnteriores: ConfirmacionAnteriorViewModel = viewModel(
         key = "androidx.lifecycle.ViewModelProvider.DefaultKey:com.qori.app.viewmodel.IncomeViewModel"
@@ -125,6 +133,17 @@ private fun PantallasPrivadas(
     ) { ConfirmacionAnteriorViewModel(createSavedStateHandle(), esGasto = true) }
 
     key(generacion) {
+        val regresoMovimiento = remember { mutableStateOf(Pantalla.MOVIMIENTOS) }
+
+        fun navegar(destino: Pantalla) {
+            if (!authViewModel.sesionVigente(generacion)) return
+            if (destino == Pantalla.INGRESOS || destino == Pantalla.GASTOS) {
+                if (!pantallaActual.value.esSeccionPrincipal) return
+                regresoMovimiento.value = pantallaActual.value
+            }
+            pantallaActual.value = destino
+        }
+
         val apiPrivada = remember {
             RetrofitClient.apiPrivada { authViewModel.expirarSesion(generacion) }
         }
@@ -132,110 +151,158 @@ private fun PantallasPrivadas(
         CompositionLocalProvider(LocalViewModelStoreOwner provides propietario) {
             val token = "Bearer ${usuario.access_token}"
 
-            when (pantallaActual.value) {
-                Pantalla.CUENTAS -> AccountsScreen(
-                    token = token,
-                    onBack = { navegar(Pantalla.INICIO) },
-                    onCreate = { navegar(Pantalla.CREAR_CUENTA) },
-                    onIncome = { navegar(Pantalla.INGRESOS) },
-                    onCategories = { navegar(Pantalla.CATEGORIAS) },
-                    accountsViewModel = viewModel { AccountsViewModel(AccountsRepository(apiPrivada)) }
-                )
-
-                Pantalla.CATEGORIAS -> CategoriesScreen(
-                    token = token,
-                    onBack = { navegar(Pantalla.CUENTAS) },
-                    categoriesViewModel = viewModel {
-                        CategoriesViewModel(CategoriesRepository(apiPrivada))
-                    }
-                )
-
-                Pantalla.CREAR_CUENTA -> CreateAccountScreen(
-                    token = token,
-                    onBack = { navegar(Pantalla.CUENTAS) },
-                    onSaved = {
-                        if (authViewModel.sesionVigente(generacion)) {
-                            navegar(Pantalla.CUENTAS)
-                            Toast.makeText(contexto, "Cuenta creada", Toast.LENGTH_SHORT).show()
-                        }
-                    },
-                    createAccountViewModel = viewModel {
-                        CreateAccountViewModel(CreateAccountRepository(apiPrivada))
-                    }
-                )
-
-                Pantalla.INGRESOS -> {
-                    val incomeViewModel: IncomeViewModel = viewModel {
-                        val confirmaciones = ConfirmacionesPendientes(
-                            contexto.noBackupFilesDir, usuarioId, ConfirmacionesPendientes.Tipo.INGRESO
-                        )
-                        IncomeViewModel(confirmaciones, ingresosAnteriores, IncomeRepository(apiPrivada))
-                    }
-                    IncomeScreen(
-                        token = token,
-                        onBack = { navegar(Pantalla.CUENTAS) },
-                        onSaved = {
-                            if (authViewModel.sesionVigente(generacion)) {
-                                navegar(Pantalla.CUENTAS)
-                                Toast.makeText(contexto, "Ingreso registrado", Toast.LENGTH_SHORT).show()
+            val pantalla = pantallaActual.value
+            Scaffold(
+                containerColor = Color.Transparent,
+                contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                bottomBar = {
+                    if (pantalla.esSeccionPrincipal) {
+                        BarraNavegacion(
+                            pantalla = pantalla,
+                            habilitada = !authViewModel.operacionEnCurso,
+                            onSeleccionar = { destino ->
+                                if (pantallaActual.value.esSeccionPrincipal && !authViewModel.operacionEnCurso) {
+                                    navegar(destino)
+                                }
                             }
-                        },
-                        incomeViewModel = incomeViewModel
-                    )
-                }
-
-                Pantalla.GASTOS -> {
-                    val expenseViewModel: ExpenseViewModel = viewModel {
-                        val confirmaciones = ConfirmacionesPendientes(
-                            contexto.noBackupFilesDir, usuarioId, ConfirmacionesPendientes.Tipo.GASTO
                         )
-                        ExpenseViewModel(confirmaciones, gastosAnteriores, ExpenseRepository(apiPrivada))
                     }
-                    ExpenseScreen(
-                        token = token,
-                        onBack = { navegar(Pantalla.INICIO) },
-                        onSaved = {
-                            if (authViewModel.sesionVigente(generacion)) {
-                                navegar(Pantalla.INICIO)
-                                Toast.makeText(contexto, "Gasto registrado", Toast.LENGTH_SHORT).show()
-                            }
-                        },
-                        expenseViewModel = expenseViewModel
-                    )
                 }
+            ) { espacio ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(espacio)
+                        .consumeWindowInsets(espacio)
+                ) {
+                    BackHandler(
+                        enabled = pantalla == Pantalla.MOVIMIENTOS ||
+                            pantalla == Pantalla.PLANIFICAR || pantalla == Pantalla.GRUPOS
+                    ) { navegar(Pantalla.INICIO) }
 
-                Pantalla.SALDOS -> BalancesScreen(
-                    token = token,
-                    onBack = { navegar(Pantalla.INICIO) },
-                    balancesViewModel = viewModel { BalancesViewModel(BalancesRepository(apiPrivada)) }
-                )
+                    when (pantalla) {
+                        Pantalla.CUENTAS -> AccountsScreen(
+                            token = token,
+                            onBack = { navegar(Pantalla.INICIO) },
+                            onCreate = { navegar(Pantalla.CREAR_CUENTA) },
+                            onIncome = { navegar(Pantalla.INGRESOS) },
+                            onCategories = { navegar(Pantalla.CATEGORIAS) },
+                            accountsViewModel = viewModel { AccountsViewModel(AccountsRepository(apiPrivada)) }
+                        )
 
-                Pantalla.PERFIL -> ProfileScreen(
-                    token = token,
-                    correo = usuario.correo,
-                    onBack = { navegar(Pantalla.INICIO) },
-                    onSaved = { nuevoNombre ->
-                        if (authViewModel.sesionVigente(generacion)) {
-                            authViewModel.actualizarNombre(generacion, nuevoNombre)
-                            Toast.makeText(contexto, "Perfil actualizado", Toast.LENGTH_SHORT).show()
+                        Pantalla.CATEGORIAS -> CategoriesScreen(
+                            token = token,
+                            onBack = { navegar(Pantalla.CUENTAS) },
+                            categoriesViewModel = viewModel {
+                                CategoriesViewModel(CategoriesRepository(apiPrivada))
+                            }
+                        )
+
+                        Pantalla.CREAR_CUENTA -> CreateAccountScreen(
+                            token = token,
+                            onBack = { navegar(Pantalla.CUENTAS) },
+                            onSaved = {
+                                if (authViewModel.sesionVigente(generacion)) {
+                                    navegar(Pantalla.CUENTAS)
+                                    Toast.makeText(contexto, "Cuenta creada", Toast.LENGTH_SHORT).show()
+                                }
+                            },
+                            createAccountViewModel = viewModel {
+                                CreateAccountViewModel(CreateAccountRepository(apiPrivada))
+                            }
+                        )
+
+                        Pantalla.INGRESOS -> {
+                            val incomeViewModel: IncomeViewModel = viewModel {
+                                val confirmaciones = ConfirmacionesPendientes(
+                                    contexto.noBackupFilesDir, usuarioId, ConfirmacionesPendientes.Tipo.INGRESO
+                                )
+                                IncomeViewModel(confirmaciones, ingresosAnteriores, IncomeRepository(apiPrivada))
+                            }
+                            IncomeScreen(
+                                token = token,
+                                onBack = { navegar(regresoMovimiento.value) },
+                                onSaved = {
+                                    if (authViewModel.sesionVigente(generacion)) {
+                                        navegar(regresoMovimiento.value)
+                                        Toast.makeText(contexto, "Ingreso registrado", Toast.LENGTH_SHORT).show()
+                                    }
+                                },
+                                incomeViewModel = incomeViewModel
+                            )
                         }
-                    },
-                    profileViewModel = viewModel { ProfileViewModel(ProfileRepository(apiPrivada)) }
-                )
 
-                Pantalla.INICIO,
-                Pantalla.LOGIN,
-                Pantalla.REGISTRO,
-                Pantalla.RECUPERACION -> HomeScreen(
-                    nombre = usuario.nombre,
-                    correo = usuario.correo,
-                    onCerrarSesion = { authViewModel.cerrarSesion(generacion) },
-                    onOpenAccounts = { navegar(Pantalla.CUENTAS) },
-                    onOpenProfile = { navegar(Pantalla.PERFIL) },
-                    onOpenExpense = { navegar(Pantalla.GASTOS) },
-                    onOpenBalances = { navegar(Pantalla.SALDOS) },
-                    accionesHabilitadas = !authViewModel.operacionEnCurso
-                )
+                        Pantalla.GASTOS -> {
+                            val expenseViewModel: ExpenseViewModel = viewModel {
+                                val confirmaciones = ConfirmacionesPendientes(
+                                    contexto.noBackupFilesDir, usuarioId, ConfirmacionesPendientes.Tipo.GASTO
+                                )
+                                ExpenseViewModel(confirmaciones, gastosAnteriores, ExpenseRepository(apiPrivada))
+                            }
+                            ExpenseScreen(
+                                token = token,
+                                onBack = { navegar(regresoMovimiento.value) },
+                                onSaved = {
+                                    if (authViewModel.sesionVigente(generacion)) {
+                                        navegar(regresoMovimiento.value)
+                                        Toast.makeText(contexto, "Gasto registrado", Toast.LENGTH_SHORT).show()
+                                    }
+                                },
+                                expenseViewModel = expenseViewModel
+                            )
+                        }
+
+                        Pantalla.SALDOS -> BalancesScreen(
+                            token = token,
+                            onBack = { navegar(Pantalla.INICIO) },
+                            balancesViewModel = viewModel { BalancesViewModel(BalancesRepository(apiPrivada)) }
+                        )
+
+                        Pantalla.PERFIL -> ProfileScreen(
+                            token = token,
+                            correo = usuario.correo,
+                            onBack = { navegar(Pantalla.INICIO) },
+                            onSaved = { nuevoNombre ->
+                                if (authViewModel.sesionVigente(generacion)) {
+                                    authViewModel.actualizarNombre(generacion, nuevoNombre)
+                                    Toast.makeText(contexto, "Perfil actualizado", Toast.LENGTH_SHORT).show()
+                                }
+                            },
+                            profileViewModel = viewModel { ProfileViewModel(ProfileRepository(apiPrivada)) }
+                        )
+
+                        Pantalla.MOVIMIENTOS -> MovimientosScreen(
+                            token = token,
+                            onIngreso = { navegar(Pantalla.INGRESOS) },
+                            onGasto = { navegar(Pantalla.GASTOS) },
+                            historialViewModel = viewModel { HistorialViewModel(HistorialRepository(apiPrivada)) }
+                        )
+
+                        Pantalla.PLANIFICAR -> SeccionPendienteScreen(
+                            titulo = "Planificar",
+                            descripcion = "Los presupuestos, metas y calendario estarán disponibles más adelante."
+                        )
+
+                        Pantalla.GRUPOS -> SeccionPendienteScreen(
+                            titulo = "Grupos",
+                            descripcion = "Los grupos y gastos compartidos estarán disponibles más adelante."
+                        )
+
+                        Pantalla.INICIO,
+                        Pantalla.LOGIN,
+                        Pantalla.REGISTRO,
+                        Pantalla.RECUPERACION -> HomeScreen(
+                            nombre = usuario.nombre,
+                            correo = usuario.correo,
+                            onCerrarSesion = { authViewModel.cerrarSesion(generacion) },
+                            onOpenAccounts = { navegar(Pantalla.CUENTAS) },
+                            onOpenProfile = { navegar(Pantalla.PERFIL) },
+                            onOpenExpense = { navegar(Pantalla.GASTOS) },
+                            onOpenBalances = { navegar(Pantalla.SALDOS) },
+                            accionesHabilitadas = !authViewModel.operacionEnCurso
+                        )
+                    }
+                }
             }
         }
     }

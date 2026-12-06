@@ -1,14 +1,19 @@
 package com.qori.app.navigation
 
-enum class Pantalla {
+enum class Pantalla(val esSeccionPrincipal: Boolean = false) {
     // Rutas públicas
     LOGIN,
     REGISTRO,
     RECUPERACION,
 
-    // Rutas con sesión
-    INICIO,
-    CUENTAS,
+    // Secciones principales con sesión
+    INICIO(esSeccionPrincipal = true),
+    CUENTAS(esSeccionPrincipal = true),
+    MOVIMIENTOS(esSeccionPrincipal = true),
+    PLANIFICAR(esSeccionPrincipal = true),
+    GRUPOS(esSeccionPrincipal = true),
+
+    // Pantallas secundarias con sesión
     CATEGORIAS,
     CREAR_CUENTA,
     INGRESOS,

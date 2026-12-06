@@ -10,6 +10,7 @@ import com.qori.app.data.model.CreateAccountResponse
 import com.qori.app.data.model.CreateExpenseRequest
 import com.qori.app.data.model.CreateIncomeRequest
 import com.qori.app.data.model.ExpenseResponse
+import com.qori.app.data.model.HistorialResponse
 import com.qori.app.data.model.IncomeResponse
 import com.qori.app.data.model.LoginRequest
 import com.qori.app.data.model.LoginResponse
@@ -54,6 +55,18 @@ interface ApiService {
         @Header("Authorization") token: String,
         @Body expense: CreateExpenseRequest
     ): Response<ExpenseResponse>
+
+    @GET("movimientos")
+    suspend fun listMovements(
+        @Header("Authorization") token: String,
+        @Query("tipo") tipo: String?,
+        @Query("cuenta_id") cuentaId: String?,
+        @Query("desde") desde: String?,
+        @Query("hasta") hasta: String?,
+        @Query("antes_fecha") antesFecha: String?,
+        @Query("antes_id") antesId: String?,
+        @Query("incluir_cuentas") incluirCuentas: Boolean
+    ): Response<HistorialResponse>
 
     @GET("movimientos/confirmaciones/{request_id}")
     suspend fun getConfirmation(
