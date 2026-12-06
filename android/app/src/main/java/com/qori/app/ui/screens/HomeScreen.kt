@@ -18,7 +18,8 @@ fun HomeScreen(
     onOpenAccounts: () -> Unit,
     onOpenProfile: () -> Unit = {},   // HU12
     onOpenExpense: () -> Unit = {},   // HU09
-    onOpenBalances: () -> Unit = {}   // HU10
+    onOpenBalances: () -> Unit = {},  // HU10
+    accionesHabilitadas: Boolean = true
 ) {
     var mostrarMenu by remember { mutableStateOf(false) }
 
@@ -43,6 +44,7 @@ fun HomeScreen(
             Box {
                 Button(
                     onClick = { mostrarMenu = true },
+                    enabled = accionesHabilitadas,
                     shape = CircleShape,
                     contentPadding = PaddingValues(0.dp),
                     modifier = Modifier.size(48.dp)
@@ -55,11 +57,12 @@ fun HomeScreen(
                 }
 
                 DropdownMenu(
-                    expanded = mostrarMenu,
+                    expanded = mostrarMenu && accionesHabilitadas,
                     onDismissRequest = { mostrarMenu = false }
                 ) {
                     DropdownMenuItem(
                         text = { Text("Mi perfil") },
+                        enabled = accionesHabilitadas,
                         onClick = {
                             mostrarMenu = false
                             onOpenProfile()
@@ -68,6 +71,7 @@ fun HomeScreen(
 
                     DropdownMenuItem(
                         text = { Text("Cerrar sesión") },
+                        enabled = accionesHabilitadas,
                         onClick = {
                             mostrarMenu = false
                             onCerrarSesion()
@@ -99,10 +103,10 @@ fun HomeScreen(
 
         Text(text = "Correo: $correo")
         Spacer(modifier = Modifier.height(24.dp))
-        Button(onClick = onOpenAccounts) { Text("Mis cuentas") }
+        Button(onClick = onOpenAccounts, enabled = accionesHabilitadas) { Text("Mis cuentas") }
         Spacer(modifier = Modifier.height(8.dp))
-        Button(onClick = onOpenExpense) { Text("Registrar gasto") }
+        Button(onClick = onOpenExpense, enabled = accionesHabilitadas) { Text("Registrar gasto") }
         Spacer(modifier = Modifier.height(8.dp))
-        OutlinedButton(onClick = onOpenBalances) { Text("Ver saldos") }
+        OutlinedButton(onClick = onOpenBalances, enabled = accionesHabilitadas) { Text("Ver saldos") }
     }
 }

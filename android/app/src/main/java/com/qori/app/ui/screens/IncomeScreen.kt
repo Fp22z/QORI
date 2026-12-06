@@ -13,7 +13,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.qori.app.viewmodel.IncomeViewModel
 import java.time.LocalDate
 import java.time.ZoneId
@@ -24,7 +23,7 @@ fun IncomeScreen(
     token: String,
     onBack: () -> Unit,
     onSaved: () -> Unit,
-    incomeViewModel: IncomeViewModel = viewModel()
+    incomeViewModel: IncomeViewModel
 ) {
     val context = LocalContext.current
     val today = LocalDate.now(ZoneId.of("America/Lima"))
@@ -41,11 +40,15 @@ fun IncomeScreen(
     val loadError = incomeViewModel.loadError
     val error = incomeViewModel.error
     val saving = incomeViewModel.saving
-    val pendingRetry = incomeViewModel.pendingRetry
+    val verificando = incomeViewModel.verificando
+    val ocupado = saving || verificando
+    val cargandoFormulario = loadError.isEmpty() && (accounts == null || categories == null)
+    val pendiente = incomeViewModel.pendiente
+    val pendingRetry = pendiente != null
     val saved = incomeViewModel.saved
 
     BackHandler {
-        if (!saving) onBack()
+        if (!ocupado) onBack()
     }
 
     LaunchedEffect(token) {
@@ -80,7 +83,11 @@ fun IncomeScreen(
                     color = MaterialTheme.colorScheme.error
                 )
 
+                if (error.isNotEmpty() && pendingRetry) {
+                    Text(error, color = MaterialTheme.colorScheme.error)
+                }
                 TextButton(
+                    enabled = !ocupado,
                     onClick = {
                         incomeViewModel.cargarDatos(token)
                     }
@@ -93,20 +100,20 @@ fun IncomeScreen(
                 CircularProgressIndicator()
             }
 
-            accounts.isEmpty() -> {
+            accounts.isEmpty() && !pendingRetry -> {
                 Text("Agrega una cuenta antes de registrar un ingreso.")
             }
 
-            categories.isEmpty() -> {
+            categories.isEmpty() && !pendingRetry -> {
                 Text("Todavía no hay categorías de ingreso disponibles.")
             }
 
             else -> {
-                val editable = !saving && !pendingRetry
+                val editable = !ocupado && !pendingRetry
 
                 AccountSelector(
                     label = "Cuenta",
-                    value = accountId,
+                    value = pendiente?.accountId ?: accountId,
                     options = accounts.associate {
                         it.id to "${it.name} · ${it.currency}"
                     },
@@ -116,7 +123,7 @@ fun IncomeScreen(
 
                 AccountSelector(
                     label = "Categoría de ingreso",
-                    value = categoryId,
+                    value = pendiente?.categoryId ?: categoryId,
                     options = categories.associate {
                         it.id to it.name
                     },
@@ -151,14 +158,14 @@ fun IncomeScreen(
                     }
                 ) {
                     Text(
-                        LocalDate.parse(date).format(
+                        LocalDate.parse(pendiente?.date ?: date).format(
                             DateTimeFormatter.ofPattern("dd/MM/yyyy")
                         )
                     )
                 }
 
                 OutlinedTextField(
-                    value = amount,
+                    value = pendiente?.amount ?: amount,
                     onValueChange = { amount = it },
                     modifier = Modifier.fillMaxWidth(),
                     enabled = editable,
@@ -177,7 +184,7 @@ fun IncomeScreen(
                 }
 
                 Button(
-                    enabled = !saving,
+                    enabled = !ocupado,
                     modifier = Modifier.fillMaxWidth(),
                     onClick = {
                         incomeViewModel.registrarIngreso(
@@ -200,8 +207,18 @@ fun IncomeScreen(
             }
         }
 
+        if (pendingRetry) {
+            OutlinedButton(
+                onClick = { incomeViewModel.verificarConfirmacion(token) },
+                enabled = !ocupado && !cargandoFormulario,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(if (verificando) "Verificando…" else "Verificar estado")
+            }
+        }
+
         TextButton(
-            enabled = !saving,
+            enabled = !ocupado,
             onClick = onBack
         ) {
             Text("Volver")

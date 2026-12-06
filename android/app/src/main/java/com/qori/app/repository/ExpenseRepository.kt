@@ -2,23 +2,27 @@ package com.qori.app.repository
 
 import com.qori.app.data.model.AccountResponse
 import com.qori.app.data.model.CategoryResponse
+import com.qori.app.data.model.ConfirmacionResponse
 import com.qori.app.data.model.CreateExpenseRequest
 import com.qori.app.data.model.ExpenseResponse
+import com.qori.app.data.remote.ApiService
 import com.qori.app.data.remote.RetrofitClient
 import retrofit2.Response
 
-class ExpenseRepository {
+class ExpenseRepository(
+    private val apiService: ApiService = RetrofitClient.apiService
+) {
 
     suspend fun obtenerCuentas(
         token: String
     ): Response<List<AccountResponse>> {
-        return RetrofitClient.apiService.listAccounts(token)
+        return apiService.listAccounts(token)
     }
 
     suspend fun obtenerCategorias(
         token: String
     ): Response<List<CategoryResponse>> {
-        return RetrofitClient.apiService.listCategories(
+        return apiService.listCategories(
             token,
             "EXPENSE"
         )
@@ -28,9 +32,16 @@ class ExpenseRepository {
         token: String,
         gasto: CreateExpenseRequest
     ): Response<ExpenseResponse> {
-        return RetrofitClient.apiService.createExpense(
+        return apiService.createExpense(
             token,
             gasto
         )
+    }
+
+    suspend fun verificarConfirmacion(
+        token: String,
+        requestId: String
+    ): Response<ConfirmacionResponse> {
+        return apiService.getConfirmation(token, requestId)
     }
 }

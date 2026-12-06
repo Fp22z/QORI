@@ -14,7 +14,8 @@ import androidx.compose.ui.unit.dp
 fun LoginScreen(
     onIniciarSesion: (String, String) -> Unit,
     onRegistrarse: () -> Unit,
-    onOlvideContrasena: () -> Unit = {} // HU11
+    onOlvideContrasena: () -> Unit = {},
+    autenticando: Boolean = false
 ) {
     var correo by remember { mutableStateOf("") }
     var contrasena by remember { mutableStateOf("") }
@@ -66,7 +67,7 @@ fun LoginScreen(
             onClick = {
                 onIniciarSesion(correo.trim(), contrasena)
             },
-            enabled = correo.isNotBlank() &&
+            enabled = !autenticando && correo.isNotBlank() &&
                     contrasena.isNotBlank(),
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -77,14 +78,16 @@ fun LoginScreen(
         Spacer(modifier = Modifier.height(16.dp))
 
         TextButton(
-            onClick = onRegistrarse
+            onClick = onRegistrarse,
+            enabled = !autenticando
         ) {
             Text("¿Aún no tienes cuenta? Regístrate")
         }
 
         // HU11 - Recuperar contraseña
         TextButton(
-            onClick = onOlvideContrasena
+            onClick = onOlvideContrasena,
+            enabled = !autenticando
         ) {
             Text("¿Olvidaste tu contraseña?")
         }

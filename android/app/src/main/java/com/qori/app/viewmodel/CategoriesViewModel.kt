@@ -12,9 +12,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.io.IOException
 
-class CategoriesViewModel : ViewModel() {
-
-    private val repository = CategoriesRepository()
+class CategoriesViewModel(
+    private val repository: CategoriesRepository = CategoriesRepository()
+) : ViewModel() {
     private var cargaActual: Job? = null
 
     var type by mutableStateOf("INCOME")

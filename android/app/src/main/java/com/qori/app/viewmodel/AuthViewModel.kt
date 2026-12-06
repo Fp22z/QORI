@@ -9,32 +9,41 @@ import com.qori.app.data.model.LoginRequest
 import com.qori.app.data.model.LoginResponse
 import com.qori.app.repository.AuthRepository
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import java.io.IOException
+import java.util.UUID
 
-class AuthViewModel : ViewModel() {
+class AuthViewModel(
+    private val repository: AuthRepository = AuthRepository(),
+    alcance: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+) : ViewModel(alcance) {
+
+    class Sesion(val usuario: LoginResponse, val usuarioId: UUID, val generacion: UUID)
 
     enum class Aviso(val mensaje: String, val breve: Boolean = false) {
         USUARIO_VERIFICADO("Usuario verificado correctamente", breve = true),
-        SESION_CERRADA("Sesión cerrada correctamente", breve = true),
+        SESION_CERRADA("Sesión cerrada en este dispositivo.", breve = true),
+        SESION_EXPIRADA("Tu sesión expiró. Inicia sesión nuevamente", breve = true),
         ERROR_INICIO("No se pudo iniciar sesión"),
         ERROR_CONEXION_INICIO("Error de conexión"),
         ERROR_VERIFICACION("No se pudo verificar la sesión"),
-        ERROR_CIERRE("No se pudo cerrar la sesión"),
-        ERROR_CONEXION_CIERRE("Error de conexión al cerrar sesión")
+        ERROR_CIERRE("Sesión cerrada en este dispositivo. No se pudo confirmar el cierre en el servidor.")
     }
 
-    private val repository = AuthRepository()
-    private var operacionEnCurso = false
+    var operacionEnCurso by mutableStateOf(false)
+        private set
 
-    var usuarioActual by mutableStateOf<LoginResponse?>(null)
+    var sesionActual by mutableStateOf<Sesion?>(null)
         private set
 
     var aviso by mutableStateOf<Aviso?>(null)
         private set
 
     fun iniciarSesion(correo: String, contrasena: String) {
-        if (operacionEnCurso || usuarioActual != null) return
+        if (operacionEnCurso || sesionActual != null) return
         operacionEnCurso = true
 
         viewModelScope.launch {
@@ -64,7 +73,9 @@ class AuthViewModel : ViewModel() {
             val usuario = respuesta.body()
 
             if (respuesta.isSuccessful && usuario != null) {
-                usuarioActual = sesion.copy(nombre = usuario.nombre, correo = usuario.correo)
+                val idVerificado = UUID.fromString(usuario.user_id)
+                val usuarioVerificado = sesion.copy(nombre = usuario.nombre, correo = usuario.correo)
+                sesionActual = Sesion(usuarioVerificado, idVerificado, UUID.randomUUID())
                 aviso = Aviso.USUARIO_VERIFICADO
             } else {
                 aviso = Aviso.ERROR_VERIFICACION
@@ -76,32 +87,46 @@ class AuthViewModel : ViewModel() {
         }
     }
 
-    fun cerrarSesion() {
-        val usuario = usuarioActual ?: return
-        if (operacionEnCurso) return
+    fun sesionVigente(generacion: UUID): Boolean =
+        sesionActual?.generacion == generacion
+
+    fun expirarSesion(generacion: UUID) {
+        // OkHttp emite el aviso desde su hilo. El estado de sesión cambia en el principal.
+        viewModelScope.launch {
+            if (sesionVigente(generacion)) {
+                sesionActual = null
+                aviso = Aviso.SESION_EXPIRADA
+            }
+        }
+    }
+
+    fun cerrarSesion(generacion: UUID) {
+        val sesion = sesionActual ?: return
+        if (operacionEnCurso || sesion.generacion != generacion) return
+
+        val token = sesion.usuario.access_token
         operacionEnCurso = true
+        sesionActual = null
+        aviso = Aviso.SESION_CERRADA
 
         viewModelScope.launch {
             try {
-                val respuesta = repository.cerrarSesion(usuario.access_token)
-                if (respuesta.isSuccessful) {
-                    usuarioActual = null
-                    aviso = Aviso.SESION_CERRADA
-                } else {
-                    aviso = Aviso.ERROR_CIERRE
-                }
+                if (!repository.cerrarSesion(token).isSuccessful) aviso = Aviso.ERROR_CIERRE
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
-                aviso = if (e is IOException) Aviso.ERROR_CONEXION_CIERRE else Aviso.ERROR_CIERRE
+            } catch (_: Exception) {
+                aviso = Aviso.ERROR_CIERRE
             } finally {
                 operacionEnCurso = false
             }
         }
     }
 
-    fun actualizarNombre(nombre: String) {
-        usuarioActual = usuarioActual?.copy(nombre = nombre)
+    fun actualizarNombre(generacion: UUID, nombre: String) {
+        val sesion = sesionActual ?: return
+        if (sesion.generacion == generacion) {
+            sesionActual = Sesion(sesion.usuario.copy(nombre = nombre), sesion.usuarioId, generacion)
+        }
     }
 
     fun consumirAviso() {

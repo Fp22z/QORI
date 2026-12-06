@@ -12,9 +12,9 @@ import retrofit2.Callback
 import retrofit2.Response
 import java.time.LocalDate
 
-class CreateAccountViewModel : ViewModel() {
-
-    private val repository = CreateAccountRepository()
+class CreateAccountViewModel(
+    private val repository: CreateAccountRepository = CreateAccountRepository()
+) : ViewModel() {
     private var solicitudActual: Call<CreateAccountResponse>? = null
 
     var saving by mutableStateOf(false)

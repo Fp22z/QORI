@@ -8,44 +8,46 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.qori.app.data.remote.RetrofitClient
-import com.qori.app.data.model.UpdateProfileRequest
-import kotlinx.coroutines.launch
-import java.io.IOException
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.qori.app.viewmodel.ProfileViewModel
 
 // HU12 - Perfil e idioma
 // Permite ver y cambiar el nombre, el idioma preferido y la moneda principal.
 // El correo se muestra pero no se edita (lo administra Supabase Auth).
 // onSaved devuelve el nuevo nombre para actualizar la pantalla de inicio.
 @Composable
-fun ProfileScreen(token: String, correo: String, onBack: () -> Unit, onSaved: (String) -> Unit) {
-    val scope = rememberCoroutineScope()
-    var nombre by remember { mutableStateOf("") }
-    var idioma by remember { mutableStateOf("es") }
-    var moneda by remember { mutableStateOf("PEN") }
-    var cargado by remember { mutableStateOf(false) }
-    var guardando by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf("") }
-    var exito by remember { mutableStateOf("") }
-    var attempt by remember { mutableIntStateOf(0) }
+fun ProfileScreen(
+    token: String,
+    correo: String,
+    onBack: () -> Unit,
+    onSaved: (String) -> Unit,
+    profileViewModel: ProfileViewModel = viewModel()
+) {
+    val nombre = profileViewModel.nombre
+    val idioma = profileViewModel.idioma
+    val moneda = profileViewModel.moneda
+    val cargado = profileViewModel.cargado
+    val guardando = profileViewModel.guardando
+    val error = profileViewModel.error
+    val exito = profileViewModel.exito
+    val nombreGuardado = profileViewModel.nombreGuardado
 
     BackHandler { if (!guardando) onBack() }
-    LaunchedEffect(token, attempt) {
-        error = ""
-        try {
-            val response = RetrofitClient.apiService.getProfile(token)
-            val perfil = response.body()
-            if (response.isSuccessful && perfil != null) {
-                nombre = perfil.display_name
-                idioma = perfil.preferred_language
-                moneda = perfil.preferred_currency
-                cargado = true
-            } else {
-                error = if (response.code() == 401) "Tu sesión expiró. Vuelve a iniciar sesión."
-                else "No se pudo cargar tu perfil."
-            }
-        } catch (_: IOException) {
-            error = "No hay conexión con el servidor."
+
+    LaunchedEffect(token) {
+        profileViewModel.cargarPerfil(token)
+    }
+
+    LaunchedEffect(nombreGuardado) {
+        if (nombreGuardado != null) {
+            profileViewModel.consumirNombreGuardado()
+            onSaved(nombreGuardado)
+        }
+    }
+
+    DisposableEffect(profileViewModel, token) {
+        onDispose {
+            profileViewModel.reiniciar()
         }
     }
 
@@ -60,14 +62,14 @@ fun ProfileScreen(token: String, correo: String, onBack: () -> Unit, onSaved: (S
         if (!cargado) {
             if (error.isNotEmpty()) {
                 Text(error, color = MaterialTheme.colorScheme.error)
-                TextButton(onClick = { attempt++ }) { Text("Reintentar") }
+                TextButton(onClick = { profileViewModel.cargarPerfil(token) }) { Text("Reintentar") }
             } else {
                 CircularProgressIndicator()
             }
         } else {
             OutlinedTextField(
                 value = nombre,
-                onValueChange = { nombre = it; exito = "" },
+                onValueChange = profileViewModel::cambiarNombre,
                 label = { Text("Nombre") },
                 singleLine = true,
                 enabled = !guardando,
@@ -84,54 +86,21 @@ fun ProfileScreen(token: String, correo: String, onBack: () -> Unit, onSaved: (S
 
             Text("Idioma", style = MaterialTheme.typography.labelLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(idioma == "es", { idioma = "es"; exito = "" }, { Text("Español") }, enabled = !guardando)
-                FilterChip(idioma == "en", { idioma = "en"; exito = "" }, { Text("English") }, enabled = !guardando)
+                FilterChip(idioma == "es", { profileViewModel.cambiarIdioma("es") }, { Text("Español") }, enabled = !guardando)
+                FilterChip(idioma == "en", { profileViewModel.cambiarIdioma("en") }, { Text("English") }, enabled = !guardando)
             }
 
             Text("Moneda principal", style = MaterialTheme.typography.labelLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(moneda == "PEN", { moneda = "PEN"; exito = "" }, { Text("Soles (S/)") }, enabled = !guardando)
-                FilterChip(moneda == "USD", { moneda = "USD"; exito = "" }, { Text("Dólares (US$)") }, enabled = !guardando)
+                FilterChip(moneda == "PEN", { profileViewModel.cambiarMoneda("PEN") }, { Text("Soles (S/)") }, enabled = !guardando)
+                FilterChip(moneda == "USD", { profileViewModel.cambiarMoneda("USD") }, { Text("Dólares (US$)") }, enabled = !guardando)
             }
 
             if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
             if (exito.isNotEmpty()) Text(exito, color = MaterialTheme.colorScheme.primary)
 
             Button(
-                onClick = {
-                    val limpio = nombre.trim()
-                    error = when {
-                        limpio.length < 2 -> "El nombre debe tener al menos 2 caracteres."
-                        limpio.length > 80 -> "El nombre puede tener como máximo 80 caracteres."
-                        else -> ""
-                    }
-                    if (error.isEmpty()) {
-                        guardando = true
-                        scope.launch {
-                            try {
-                                val response = RetrofitClient.apiService.updateProfile(
-                                    token, UpdateProfileRequest(limpio, idioma, moneda)
-                                )
-                                val perfil = response.body()
-                                if (response.isSuccessful && perfil != null) {
-                                    nombre = perfil.display_name
-                                    exito = "Perfil actualizado."
-                                    onSaved(perfil.display_name)
-                                } else {
-                                    error = when (response.code()) {
-                                        401 -> "Tu sesión expiró."
-                                        422 -> "Revisa el nombre, el idioma y la moneda."
-                                        else -> "No se pudo guardar el perfil. Intenta nuevamente."
-                                    }
-                                }
-                            } catch (_: IOException) {
-                                error = "No hay conexión con el servidor."
-                            } finally {
-                                guardando = false
-                            }
-                        }
-                    }
-                },
+                onClick = { profileViewModel.guardarPerfil(token) },
                 enabled = !guardando,
                 modifier = Modifier.fillMaxWidth()
             ) { Text(if (guardando) "Guardando…" else "Guardar cambios") }

@@ -12,90 +12,40 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import com.google.gson.JsonParser
-import com.qori.app.data.model.RecoveryRequest
-import com.qori.app.data.model.ResetPasswordRequest
-import com.qori.app.data.remote.RetrofitClient
-import kotlinx.coroutines.launch
-import java.io.IOException
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.qori.app.viewmodel.RecoveryViewModel
 
 // HU11 - Recuperar contraseña
 // Paso 1: correo → Supabase envía un código. Paso 2: código + nueva contraseña.
 // onListo regresa al inicio de sesión para entrar con la nueva contraseña.
 @Composable
 fun RecoverPasswordScreen(onBack: () -> Unit, onListo: () -> Unit) {
-    val scope = rememberCoroutineScope()
-    var paso by remember { mutableIntStateOf(1) }
+    val recoveryViewModel: RecoveryViewModel = viewModel()
+    val paso = recoveryViewModel.paso
+    val cargando = recoveryViewModel.cargando
+    val error = recoveryViewModel.error
+    val aviso = recoveryViewModel.aviso
+    val restablecida = recoveryViewModel.restablecida
+
     var correo by remember { mutableStateOf("") }
     var codigo by remember { mutableStateOf("") }
     var nueva by remember { mutableStateOf("") }
     var confirmar by remember { mutableStateOf("") }
-    var cargando by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf("") }
-    var aviso by remember { mutableStateOf("") }
 
     BackHandler { if (!cargando) onBack() }
 
-    fun solicitarCodigo() {
-        val correoLimpio = correo.trim()
-        error = when {
-            correoLimpio.isEmpty() -> "Ingresa tu correo."
-            !android.util.Patterns.EMAIL_ADDRESS.matcher(correoLimpio).matches() -> "Ingresa un correo válido."
-            else -> ""
-        }
-        if (error.isNotEmpty()) return
-        cargando = true
-        scope.launch {
-            try {
-                val response = RetrofitClient.apiService.requestRecoveryCode(RecoveryRequest(correoLimpio))
-                if (response.isSuccessful) {
-                    aviso = response.body()?.mensaje ?: ""
-                    paso = 2
-                } else {
-                    error = when (response.code()) {
-                        429 -> "Se alcanzó el límite de correos. Intenta en unos minutos."
-                        else -> "No se pudo enviar el código. Intenta nuevamente."
-                    }
-                }
-            } catch (_: IOException) {
-                error = "No hay conexión con el servidor."
-            } finally {
-                cargando = false
-            }
+    LaunchedEffect(restablecida) {
+        if (restablecida) {
+            codigo = ""
+            nueva = ""
+            confirmar = ""
+            onListo()
         }
     }
 
-    fun restablecer() {
-        error = when {
-            !codigo.trim().matches(Regex("[0-9]{6,10}")) -> "Escribe el código que llegó a tu correo."
-            nueva.length < 8 -> "La contraseña debe tener al menos 8 caracteres."
-            !nueva.any { it.isDigit() } || nueva.all { it.isLetterOrDigit() } ->
-                "La contraseña necesita al menos un número y un símbolo."
-            nueva != confirmar -> "Las contraseñas no coinciden."
-            else -> ""
-        }
-        if (error.isNotEmpty()) return
-        cargando = true
-        scope.launch {
-            try {
-                val response = RetrofitClient.apiService.resetPassword(
-                    ResetPasswordRequest(correo.trim(), codigo.trim(), nueva)
-                )
-                if (response.isSuccessful) {
-                    onListo()
-                } else {
-                    // El backend devuelve un mensaje claro en "detail" (código vencido, misma contraseña…).
-                    error = when (response.code()) {
-                        429 -> "Demasiados intentos. Intenta en unos minutos."
-                        400 -> leerDetalle(response.errorBody()?.string()) ?: "No se pudo cambiar la contraseña."
-                        else -> "No se pudo cambiar la contraseña. Intenta nuevamente."
-                    }
-                }
-            } catch (_: IOException) {
-                error = "No hay conexión con el servidor."
-            } finally {
-                cargando = false
-            }
+    DisposableEffect(recoveryViewModel) {
+        onDispose {
+            recoveryViewModel.reiniciar()
         }
     }
 
@@ -162,7 +112,13 @@ fun RecoverPasswordScreen(onBack: () -> Unit, onListo: () -> Unit) {
         }
         Spacer(Modifier.height(24.dp))
         Button(
-            onClick = { if (paso == 1) solicitarCodigo() else restablecer() },
+            onClick = {
+                if (paso == 1) {
+                    recoveryViewModel.solicitarCodigo(correo)
+                } else {
+                    recoveryViewModel.restablecerContrasena(codigo, nueva, confirmar)
+                }
+            },
             enabled = !cargando,
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -173,15 +129,8 @@ fun RecoverPasswordScreen(onBack: () -> Unit, onListo: () -> Unit) {
             })
         }
         if (paso == 2) {
-            TextButton(onClick = { solicitarCodigo() }, enabled = !cargando) { Text("Reenviar código") }
+            TextButton(onClick = { recoveryViewModel.reenviarCodigo() }, enabled = !cargando) { Text("Reenviar código") }
         }
         TextButton(onClick = onBack, enabled = !cargando) { Text("Volver al inicio de sesión") }
     }
-}
-
-// Lee {"detail": "..."} de una respuesta de error de FastAPI.
-private fun leerDetalle(cuerpo: String?): String? = try {
-    JsonParser.parseString(cuerpo ?: "").asJsonObject.get("detail")?.asString
-} catch (_: Exception) {
-    null
 }

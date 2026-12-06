@@ -13,7 +13,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.qori.app.viewmodel.ExpenseViewModel
 import java.math.BigDecimal
 import java.time.LocalDate
@@ -26,7 +25,7 @@ fun ExpenseScreen(
     token: String,
     onBack: () -> Unit,
     onSaved: () -> Unit,
-    expenseViewModel: ExpenseViewModel = viewModel()
+    expenseViewModel: ExpenseViewModel
 ) {
     val context = LocalContext.current
     val today = LocalDate.now(ZoneId.of("America/Lima"))
@@ -43,15 +42,19 @@ fun ExpenseScreen(
     val loadError = expenseViewModel.loadError
     val error = expenseViewModel.error
     val saving = expenseViewModel.saving
+    val verificando = expenseViewModel.verificando
+    val ocupado = saving || verificando
+    val cargandoFormulario = loadError.isEmpty() && (accounts == null || categories == null)
     val saved = expenseViewModel.saved
-    val pendingRetry = expenseViewModel.pendingRetry
+    val pendiente = expenseViewModel.pendiente
+    val pendingRetry = pendiente != null
 
     val selectedAccount = accounts?.find {
-        it.id == accountId
+        it.id == (pendiente?.accountId ?: accountId)
     }
 
     BackHandler {
-        if (!saving) onBack()
+        if (!ocupado) onBack()
     }
 
     LaunchedEffect(token) {
@@ -86,7 +89,11 @@ fun ExpenseScreen(
                     color = MaterialTheme.colorScheme.error
                 )
 
+                if (error.isNotEmpty() && pendingRetry) {
+                    Text(error, color = MaterialTheme.colorScheme.error)
+                }
                 TextButton(
+                    enabled = !ocupado,
                     onClick = {
                         expenseViewModel.cargarDatos(token)
                     }
@@ -99,20 +106,20 @@ fun ExpenseScreen(
                 CircularProgressIndicator()
             }
 
-            accounts.isEmpty() -> {
+            accounts.isEmpty() && !pendingRetry -> {
                 Text("Agrega una cuenta antes de registrar un gasto.")
             }
 
-            categories.isEmpty() -> {
+            categories.isEmpty() && !pendingRetry -> {
                 Text("Todavía no hay categorías de gasto disponibles.")
             }
 
             else -> {
-                val editable = !saving && !pendingRetry
+                val editable = !ocupado && !pendingRetry
 
                 AccountSelector(
                     label = "Cuenta",
-                    value = accountId,
+                    value = pendiente?.accountId ?: accountId,
                     options = accounts.associate {
                         it.id to "${it.name} · ${it.currency}"
                     },
@@ -132,7 +139,7 @@ fun ExpenseScreen(
 
                 AccountSelector(
                     label = "Categoría de gasto",
-                    value = categoryId,
+                    value = pendiente?.categoryId ?: categoryId,
                     options = categories.associate {
                         it.id to it.name
                     },
@@ -167,14 +174,14 @@ fun ExpenseScreen(
                     }
                 ) {
                     Text(
-                        LocalDate.parse(date).format(
+                        LocalDate.parse(pendiente?.date ?: date).format(
                             DateTimeFormatter.ofPattern("dd/MM/yyyy")
                         )
                     )
                 }
 
                 OutlinedTextField(
-                    value = amount,
+                    value = pendiente?.amount ?: amount,
                     onValueChange = { amount = it },
                     modifier = Modifier.fillMaxWidth(),
                     enabled = editable,
@@ -194,7 +201,7 @@ fun ExpenseScreen(
 
                 Button(
                     modifier = Modifier.fillMaxWidth(),
-                    enabled = !saving,
+                    enabled = !ocupado,
                     onClick = {
                         expenseViewModel.prepararGasto(
                             token = token,
@@ -216,8 +223,18 @@ fun ExpenseScreen(
             }
         }
 
+        if (pendingRetry) {
+            OutlinedButton(
+                onClick = { expenseViewModel.verificarConfirmacion(token) },
+                enabled = !ocupado && !cargandoFormulario,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(if (verificando) "Verificando…" else "Verificar estado")
+            }
+        }
+
         TextButton(
-            enabled = !saving,
+            enabled = !ocupado,
             onClick = onBack
         ) {
             Text("Volver")

@@ -20,8 +20,11 @@ import java.util.Locale
 // Muestra por moneda y por cuenta: saldo registrado (IND07), reservado en metas y disponible (IND08).
 // Solo cuentan los movimientos confirmados. Soles y dólares nunca se suman.
 @Composable
-fun BalancesScreen(token: String, onBack: () -> Unit) {
-    val balancesViewModel: BalancesViewModel = viewModel()
+fun BalancesScreen(
+    token: String,
+    onBack: () -> Unit,
+    balancesViewModel: BalancesViewModel = viewModel()
+) {
     val data = balancesViewModel.balances
     val error = balancesViewModel.error
 

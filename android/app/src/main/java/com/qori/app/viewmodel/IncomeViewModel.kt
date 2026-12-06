@@ -3,13 +3,17 @@ package com.qori.app.viewmodel
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.google.gson.JsonParseException
 import com.qori.app.data.model.AccountResponse
 import com.qori.app.data.model.CategoryResponse
 import com.qori.app.data.model.CreateIncomeRequest
+import com.qori.app.repository.ConfirmacionPendiente
+import com.qori.app.repository.ConfirmacionesPendientes
+import com.qori.app.repository.EstadoEnvio
 import com.qori.app.repository.IncomeRepository
+import com.qori.app.repository.esRechazoDefinitivo
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -20,10 +24,11 @@ import java.time.ZoneId
 import java.util.UUID
 
 class IncomeViewModel(
-    private val savedStateHandle: SavedStateHandle
+    private val confirmaciones: ConfirmacionesPendientes,
+    private val anterior: ConfirmacionAnteriorViewModel,
+    private val repository: IncomeRepository = IncomeRepository()
 ) : ViewModel() {
 
-    private val repository = IncomeRepository()
     private var cargaActual: Job? = null
 
     var accounts by mutableStateOf<List<AccountResponse>?>(null)
@@ -41,47 +46,17 @@ class IncomeViewModel(
     var saving by mutableStateOf(false)
         private set
 
+    var verificando by mutableStateOf(false)
+        private set
+
     var saved by mutableStateOf(false)
         private set
 
-    var pendingRetry by mutableStateOf(
-        savedStateHandle["pendingRetry"] ?: false
-    )
+    var pendiente by mutableStateOf<ConfirmacionPendiente?>(null)
         private set
 
-    private var confirmationId: String
-        get() = savedStateHandle["confirmationId"] ?: ""
-        set(value) {
-            savedStateHandle["confirmationId"] = value
-        }
-
-
-    private fun guardarIngresoPendiente(
-        accountId: String,
-        categoryId: String,
-        date: String,
-        amount: String
-    ) {
-        savedStateHandle["retryAccountId"] = accountId
-        savedStateHandle["retryCategoryId"] = categoryId
-        savedStateHandle["retryDate"] = date
-        savedStateHandle["retryAmount"] = amount
-    }
-
-    private fun limpiarIngresoPendiente() {
-        savedStateHandle.remove<String>("retryAccountId")
-        savedStateHandle.remove<String>("retryCategoryId")
-        savedStateHandle.remove<String>("retryDate")
-        savedStateHandle.remove<String>("retryAmount")
-    }
-
-
-    private fun actualizarReintento(value: Boolean) {
-        pendingRetry = value
-        savedStateHandle["pendingRetry"] = value
-    }
-
     fun cargarDatos(token: String) {
+        if (saving || verificando) return
         cargaActual?.cancel()
 
         cargaActual = viewModelScope.launch {
@@ -90,11 +65,25 @@ class IncomeViewModel(
             loadError = ""
 
             try {
+                pendiente = confirmaciones.leer()
+            } catch (_: IOException) {
+                loadError = "No se pudo recuperar la confirmación pendiente."
+                return@launch
+            }
+
+            try {
                 val cuentasResponse = repository.obtenerCuentas(token)
                 val cuentas = cuentasResponse.body()
 
                 if (!cuentasResponse.isSuccessful || cuentas == null) {
                     loadError = mensajeCarga(cuentasResponse.code())
+                    return@launch
+                }
+
+                try {
+                    pendiente = anterior.recuperar(cuentas, confirmaciones)
+                } catch (_: IOException) {
+                    loadError = "No se pudo recuperar la confirmación pendiente."
                     return@launch
                 }
 
@@ -134,138 +123,169 @@ class IncomeViewModel(
         date: String,
         amount: String
     ) {
-        if (saving) return
+        if (saving || verificando || saved || accounts == null || categories == null || loadError.isNotEmpty()) return
+
+        val confirmacionPendiente = pendiente
+        if (confirmacionPendiente != null) {
+            enviarIngreso(token, confirmacionPendiente)
+            return
+        }
 
         val normalizedAmount = amount.trim().replace(',', '.')
         val today = LocalDate.now(ZoneId.of("America/Lima"))
 
-        if (!pendingRetry) {
-            val account = accounts.orEmpty().find { it.id == accountId }
+        val account = accounts.orEmpty().find { it.id == accountId }
 
-            val selectedDate = runCatching {
-                LocalDate.parse(date)
+        val selectedDate = runCatching {
+            LocalDate.parse(date)
+        }.getOrNull()
+
+        val openingDate = account?.let {
+            runCatching {
+                LocalDate.parse(it.openingOn)
             }.getOrNull()
-
-            val openingDate = account?.let {
-                runCatching {
-                    LocalDate.parse(it.openingOn)
-                }.getOrNull()
-            }
-
-            error = when {
-                account == null ->
-                    "Selecciona una cuenta."
-
-                categories.orEmpty().none { it.id == categoryId } ->
-                    "Selecciona una categoría de ingreso."
-
-                selectedDate == null ->
-                    "Selecciona una fecha válida."
-
-                selectedDate > today ->
-                    "La fecha no puede estar en el futuro."
-
-                openingDate == null ->
-                    "No se pudo verificar la apertura de la cuenta."
-
-                selectedDate < openingDate ->
-                    "El ingreso no puede ser anterior a la apertura de la cuenta."
-
-                !normalizedAmount.matches(
-                    Regex("[0-9]{1,17}([.][0-9]{1,2})?")
-                ) || normalizedAmount.toBigDecimal() <= BigDecimal.ZERO ->
-                    "Ingresa un importe positivo con hasta dos decimales."
-
-                else -> ""
-            }
-
-            if (error.isNotEmpty()) return
-
-            confirmationId = UUID.randomUUID().toString()
-
-            guardarIngresoPendiente(
-                accountId,
-                categoryId,
-                date,
-                normalizedAmount
-            )
         }
 
-        val pendingAccountId =
-            savedStateHandle.get<String>("retryAccountId")
+        error = when {
+            account == null ->
+                "Selecciona una cuenta."
 
-        val pendingCategoryId =
-            savedStateHandle.get<String>("retryCategoryId")
+            categories.orEmpty().none { it.id == categoryId } ->
+                "Selecciona una categoría de ingreso."
 
-        val pendingDate =
-            savedStateHandle.get<String>("retryDate")
+            selectedDate == null ->
+                "Selecciona una fecha válida."
 
-        val pendingAmount =
-            savedStateHandle.get<String>("retryAmount")
+            selectedDate > today ->
+                "La fecha no puede estar en el futuro."
 
-        if (
-            confirmationId.isEmpty() ||
-            pendingAccountId == null ||
-            pendingCategoryId == null ||
-            pendingDate == null ||
-            pendingAmount == null
-        ) {
-            error = "No se pudo recuperar la confirmación pendiente."
-            return
+            openingDate == null ->
+                "No se pudo verificar la apertura de la cuenta."
+
+            selectedDate < openingDate ->
+                "El ingreso no puede ser anterior a la apertura de la cuenta."
+
+            !normalizedAmount.matches(
+                Regex("[0-9]{1,17}([.][0-9]{1,2})?")
+            ) || normalizedAmount.toBigDecimal() <= BigDecimal.ZERO ->
+                "Ingresa un importe positivo con hasta dos decimales."
+
+            else -> ""
         }
 
-        val ingreso = CreateIncomeRequest(
-            pendingAccountId,
-            pendingCategoryId,
-            pendingDate,
-            pendingAmount,
-            confirmationId
+        if (error.isNotEmpty()) return
+
+        val confirmacion = ConfirmacionPendiente(
+            accountId, categoryId, date, normalizedAmount, UUID.randomUUID().toString()
         )
+        enviarIngreso(token, confirmacion)
+    }
 
+    private fun enviarIngreso(token: String, propuesta: ConfirmacionPendiente) {
         saving = true
         saved = false
-        actualizarReintento(true)
         error = ""
 
         viewModelScope.launch {
             try {
-                val response = repository.registrarIngreso(token, ingreso)
+                val guardada = try {
+                    confirmaciones.guardarSiNoExiste(propuesta)
+                } catch (_: IOException) {
+                    error = "No se pudo guardar la confirmación en este dispositivo. Intenta nuevamente."
+                    return@launch
+                }
+                pendiente = guardada
+                if (guardada.requestId != propuesta.requestId) {
+                    error = "Ya hay una confirmación pendiente. Reintenta con los mismos datos."
+                    return@launch
+                }
 
-                if (response.isSuccessful && response.body() != null) {
-                    actualizarReintento(false)
-                    confirmationId = ""
-                    limpiarIngresoPendiente()
+                // El estado se guarda antes de enviar, incluso si la app se cierra durante el POST.
+                val confirmacion = try {
+                    confirmaciones.marcarEnvio(guardada.requestId)
+                } catch (_: IOException) {
+                    error = "No se pudo guardar la confirmación en este dispositivo. Intenta nuevamente."
+                    return@launch
+                }
+                if (confirmacion == null) {
+                    pendiente = confirmaciones.leer()
+                    error = "La confirmación cambió. Revisa el movimiento antes de confirmar nuevamente."
+                    return@launch
+                }
+                pendiente = confirmacion
+
+                val datos = CreateIncomeRequest(
+                    confirmacion.accountId,
+                    confirmacion.categoryId,
+                    confirmacion.date,
+                    confirmacion.amount,
+                    confirmacion.requestId
+                )
+                val respuesta = repository.registrarIngreso(token, datos)
+                val code = respuesta.code()
+                val idMovimiento = respuesta.body()?.id
+                val confirmado = (code == 200 || code == 201) && idMovimiento != null &&
+                        runCatching {
+                            UUID.fromString(idMovimiento).toString().equals(idMovimiento, ignoreCase = true)
+                        }.getOrDefault(false)
+                if (confirmado) {
+                    confirmaciones.resolver(confirmacion.requestId)
+                    pendiente = null
                     saved = true
                 } else {
-                    val code = response.code()
+                    val rechazoInicial = confirmacion.estadoEnvio == EstadoEnvio.PRIMER_ENVIO &&
+                            esRechazoDefinitivo(respuesta) &&
+                            confirmaciones.resolver(confirmacion.requestId, soloPrimerEnvio = true)
+                    if (rechazoInicial) pendiente = null
 
-                    if (code in 400..499 &&
-                        code !in listOf(401, 408, 409, 429)
-                    ) {
-                        actualizarReintento(false)
-                        confirmationId = ""
-                        limpiarIngresoPendiente()
-                    }
-
-                    error = when (code) {
-                        401 -> "Tu sesión expiró. Vuelve a iniciar sesión."
-                        404 -> "La cuenta ya no está disponible."
-                        409 -> "No se pudo confirmar el estado del ingreso. No crees otra confirmación hasta verificar el movimiento."
-                        422 -> "Revisa la cuenta, la categoría, la fecha y el importe."
+                    error = when {
+                        code == 401 -> "Tu sesión expiró. Vuelve a iniciar sesión."
+                        code == 409 -> "No se pudo confirmar el estado del ingreso. No crees otra confirmación hasta verificar el movimiento."
+                        rechazoInicial && code == 404 -> "La cuenta ya no está disponible."
+                        rechazoInicial && code == 422 -> "Revisa la cuenta, la categoría, la fecha y el importe."
                         else -> "No se pudo confirmar el ingreso. Reintenta con los mismos datos."
                     }
                 }
-
             } catch (e: CancellationException) {
                 throw e
             } catch (_: IOException) {
                 error = "Se perdió la conexión. Reintenta la misma confirmación."
+            } catch (_: JsonParseException) {
+                error = "No se pudo leer la respuesta. Reintenta la misma confirmación."
             } finally {
                 saving = false
             }
         }
     }
 
+    fun verificarConfirmacion(token: String) {
+        val consultada = pendiente ?: return
+        if (saving || verificando || cargaActual?.isActive == true) return
+
+        verificando = true
+        error = ""
+
+        viewModelScope.launch {
+            try {
+                val resultado = verificarPendiente(
+                    requestId = consultada.requestId,
+                    tipoEsperado = "INCOME",
+                    consultar = { repository.verificarConfirmacion(token, it) },
+                    sigueVigente = { pendiente?.requestId == it },
+                    resolver = { confirmaciones.resolver(it) }
+                ) ?: return@launch
+
+                if (resultado.confirmada) {
+                    pendiente = null
+                    saved = true
+                } else {
+                    error = resultado.mensaje
+                }
+            } finally {
+                verificando = false
+            }
+        }
+    }
 
     fun consumirGuardado() {
         saved = false

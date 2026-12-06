@@ -1,4 +1,3 @@
-
 BEGIN;
 CREATE SCHEMA qori;
 REVOKE ALL ON SCHEMA qori FROM PUBLIC, anon, authenticated;

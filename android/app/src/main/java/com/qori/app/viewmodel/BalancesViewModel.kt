@@ -12,9 +12,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.io.IOException
 
-class BalancesViewModel : ViewModel() {
-
-    private val repository = BalancesRepository()
+class BalancesViewModel(
+    private val repository: BalancesRepository = BalancesRepository()
+) : ViewModel() {
     private var cargaActual: Job? = null
 
     var balances by mutableStateOf<BalancesResponse?>(null)

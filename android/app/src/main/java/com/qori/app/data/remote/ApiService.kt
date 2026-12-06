@@ -4,6 +4,7 @@ import com.qori.app.data.model.AccountBalance
 import com.qori.app.data.model.AccountResponse
 import com.qori.app.data.model.BalancesResponse
 import com.qori.app.data.model.CategoryResponse
+import com.qori.app.data.model.ConfirmacionResponse
 import com.qori.app.data.model.CreateAccountRequest
 import com.qori.app.data.model.CreateAccountResponse
 import com.qori.app.data.model.CreateExpenseRequest
@@ -53,6 +54,12 @@ interface ApiService {
         @Header("Authorization") token: String,
         @Body expense: CreateExpenseRequest
     ): Response<ExpenseResponse>
+
+    @GET("movimientos/confirmaciones/{request_id}")
+    suspend fun getConfirmation(
+        @Header("Authorization") token: String,
+        @Path("request_id") requestId: String
+    ): Response<ConfirmacionResponse>
 
     // HU10 - Consultar saldos
     @GET("saldos")
