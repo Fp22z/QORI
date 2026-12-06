@@ -1,6 +1,7 @@
 package com.qori.app.data.remote
 
 import com.qori.app.data.model.AccountBalance
+import com.qori.app.data.model.AccountEditResponse
 import com.qori.app.data.model.AccountResponse
 import com.qori.app.data.model.BalancesResponse
 import com.qori.app.data.model.CategoryResponse
@@ -20,6 +21,7 @@ import com.qori.app.data.model.RecoveryResponse
 import com.qori.app.data.model.RegistroRequest
 import com.qori.app.data.model.RegistroResponse
 import com.qori.app.data.model.ResetPasswordRequest
+import com.qori.app.data.model.UpdateAccountRequest
 import com.qori.app.data.model.UpdateProfileRequest
 import com.qori.app.data.model.UsuarioResponse
 import retrofit2.Call
@@ -36,6 +38,25 @@ interface ApiService {
 
     @GET("cuentas")
     suspend fun listAccounts(@Header("Authorization") token: String): Response<List<AccountResponse>>
+
+    @GET("cuentas/{account_id}")
+    suspend fun getAccountForEdit(
+        @Header("Authorization") token: String,
+        @Path("account_id") accountId: String
+    ): Response<AccountEditResponse>
+
+    @PATCH("cuentas/{account_id}")
+    suspend fun updateAccount(
+        @Header("Authorization") token: String,
+        @Path("account_id") accountId: String,
+        @Body account: UpdateAccountRequest
+    ): Response<AccountEditResponse>
+
+    @PATCH("cuentas/{account_id}/desactivar")
+    suspend fun archiveAccount(
+        @Header("Authorization") token: String,
+        @Path("account_id") accountId: String
+    ): Response<Unit>
 
     @GET("categorias")
     suspend fun listCategories(

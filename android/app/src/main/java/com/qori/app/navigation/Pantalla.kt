@@ -16,6 +16,7 @@ enum class Pantalla(val esSeccionPrincipal: Boolean = false) {
     // Pantallas secundarias con sesión
     CATEGORIAS,
     CREAR_CUENTA,
+    EDITAR_CUENTA,
     INGRESOS,
     GASTOS,
     SALDOS,

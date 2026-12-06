@@ -6,11 +6,12 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.compose.viewModel
+import com.qori.app.data.model.AccountResponse
 import com.qori.app.viewmodel.AccountsViewModel
 import java.text.NumberFormat
 import java.util.Locale
@@ -22,19 +23,52 @@ fun AccountsScreen(
     onCreate: () -> Unit,
     onIncome: () -> Unit,
     onCategories: () -> Unit,
-    accountsViewModel: AccountsViewModel = viewModel()
+    accountsViewModel: AccountsViewModel,
+    onEdit: (String) -> Unit
 ) {
     val accounts = accountsViewModel.accounts
     val error = accountsViewModel.error
+    val ocupado = accountsViewModel.desactivando
+    val aviso = accountsViewModel.avisoDesactivacion
+    val errorDesactivacion = accountsViewModel.errorDesactivacion
+    val estadoLista = rememberLazyGridState()
+    var cuentaParaDesactivar by remember { mutableStateOf<AccountResponse?>(null) }
 
-    BackHandler(onBack = onBack)
+    BackHandler { if (!accountsViewModel.desactivando) onBack() }
+
+    cuentaParaDesactivar?.let { cuenta ->
+        AlertDialog(
+            onDismissRequest = { cuentaParaDesactivar = null },
+            title = { Text("Desactivar cuenta") },
+            text = {
+                Text(
+                    "La cuenta «${cuenta.name}» dejará de estar disponible para nuevos movimientos. " +
+                        "Su historial se conservará."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    cuentaParaDesactivar = null
+                    accountsViewModel.desactivarCuenta(token, cuenta.id)
+                }) { Text("Desactivar") }
+            },
+            dismissButton = {
+                TextButton(onClick = { cuentaParaDesactivar = null }) { Text("Cancelar") }
+            }
+        )
+    }
 
     LaunchedEffect(token) {
         accountsViewModel.cargarCuentas(token)
     }
 
+    LaunchedEffect(aviso, errorDesactivacion) {
+        if (aviso != null || errorDesactivacion != null) estadoLista.scrollToItem(0)
+    }
+
     LazyVerticalGrid(
         columns = GridCells.Adaptive(240.dp),
+        state = estadoLista,
         modifier = Modifier
             .fillMaxSize()
             .safeDrawingPadding(),
@@ -44,7 +78,7 @@ fun AccountsScreen(
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column {
-                TextButton(onClick = onBack) {
+                TextButton(onClick = onBack, enabled = !ocupado) {
                     Text("Volver")
                 }
 
@@ -60,6 +94,16 @@ fun AccountsScreen(
             }
         }
 
+        if (ocupado) {
+            item(span = { GridItemSpan(maxLineSpan) }) { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+        }
+        if (aviso != null) {
+            item(span = { GridItemSpan(maxLineSpan) }) { Text(aviso) }
+        }
+        errorDesactivacion?.let { mensaje ->
+            item(span = { GridItemSpan(maxLineSpan) }) { Text(mensaje, color = MaterialTheme.colorScheme.error) }
+        }
+
         when {
             error.isNotEmpty() -> item(
                 span = { GridItemSpan(maxLineSpan) }
@@ -71,6 +115,7 @@ fun AccountsScreen(
                     )
 
                     TextButton(
+                        enabled = !ocupado,
                         onClick = {
                             accountsViewModel.reintentar(token)
                         }
@@ -155,6 +200,14 @@ fun AccountsScreen(
                                             account.availableBalance.toBigDecimal()
                                         )
                             )
+
+                            TextButton(onClick = { onEdit(account.id) }, enabled = !ocupado) {
+                                Text("Editar cuenta")
+                            }
+
+                            TextButton(onClick = { cuentaParaDesactivar = account }, enabled = !ocupado) {
+                                Text("Desactivar cuenta")
+                            }
                         }
                     }
                 }
@@ -165,6 +218,7 @@ fun AccountsScreen(
             Column {
                 Button(
                     onClick = onCreate,
+                    enabled = !ocupado,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text("+ Agregar cuenta")
@@ -173,13 +227,14 @@ fun AccountsScreen(
                 if (!accounts.isNullOrEmpty()) {
                     OutlinedButton(
                         onClick = onIncome,
+                        enabled = !ocupado,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text("Registrar ingreso")
                     }
                 }
 
-                TextButton(onClick = onCategories) {
+                TextButton(onClick = onCategories, enabled = !ocupado) {
                     Text("Consultar categorías")
                 }
             }

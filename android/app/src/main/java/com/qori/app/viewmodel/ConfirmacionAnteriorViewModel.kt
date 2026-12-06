@@ -20,6 +20,9 @@ class ConfirmacionAnteriorViewModel(
     private val fecha = if (esGasto) "expenseDate" else "retryDate"
     private val importe = if (esGasto) "expenseAmount" else "retryAmount"
 
+    fun tienePendienteDeCuenta(cuentaId: String): Boolean =
+        estado.get<Boolean>(pendiente) == true && estado.get<String>(cuenta).equals(cuentaId, ignoreCase = true)
+
     suspend fun recuperar(
         cuentasDelUsuario: List<AccountResponse>,
         confirmaciones: ConfirmacionesPendientes

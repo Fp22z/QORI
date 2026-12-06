@@ -36,6 +36,7 @@ import com.qori.app.ui.screens.AccountsScreen
 import com.qori.app.ui.screens.BalancesScreen
 import com.qori.app.ui.screens.CategoriesScreen
 import com.qori.app.ui.screens.CreateAccountScreen
+import com.qori.app.ui.screens.EditAccountScreen
 import com.qori.app.ui.screens.ExpenseScreen
 import com.qori.app.ui.screens.HomeScreen
 import com.qori.app.ui.screens.IncomeScreen
@@ -51,6 +52,7 @@ import com.qori.app.viewmodel.BalancesViewModel
 import com.qori.app.viewmodel.CategoriesViewModel
 import com.qori.app.viewmodel.ConfirmacionAnteriorViewModel
 import com.qori.app.viewmodel.CreateAccountViewModel
+import com.qori.app.viewmodel.EditAccountViewModel
 import com.qori.app.viewmodel.ExpenseViewModel
 import com.qori.app.viewmodel.HistorialViewModel
 import com.qori.app.viewmodel.IncomeViewModel
@@ -134,21 +136,37 @@ private fun PantallasPrivadas(
 
     key(generacion) {
         val regresoMovimiento = remember { mutableStateOf(Pantalla.MOVIMIENTOS) }
-
-        fun navegar(destino: Pantalla) {
-            if (!authViewModel.sesionVigente(generacion)) return
-            if (destino == Pantalla.INGRESOS || destino == Pantalla.GASTOS) {
-                if (!pantallaActual.value.esSeccionPrincipal) return
-                regresoMovimiento.value = pantallaActual.value
-            }
-            pantallaActual.value = destino
-        }
+        val cuentaParaEditar = remember { mutableStateOf<String?>(null) }
 
         val apiPrivada = remember {
             RetrofitClient.apiPrivada { authViewModel.expirarSesion(generacion) }
         }
         val propietario = rememberViewModelStoreOwner(savedStateRegistryOwner = null)
         CompositionLocalProvider(LocalViewModelStoreOwner provides propietario) {
+            val accountsViewModel: AccountsViewModel = viewModel {
+                val ingresos = ConfirmacionesPendientes(
+                    contexto.noBackupFilesDir, usuarioId, ConfirmacionesPendientes.Tipo.INGRESO
+                )
+                val gastos = ConfirmacionesPendientes(
+                    contexto.noBackupFilesDir, usuarioId, ConfirmacionesPendientes.Tipo.GASTO
+                )
+                AccountsViewModel(AccountsRepository(apiPrivada), tieneConfirmacionPendiente = { cuentaId ->
+                    ingresosAnteriores.tienePendienteDeCuenta(cuentaId) ||
+                        gastosAnteriores.tienePendienteDeCuenta(cuentaId) ||
+                        ingresos.leer()?.accountId.equals(cuentaId, ignoreCase = true) ||
+                        gastos.leer()?.accountId.equals(cuentaId, ignoreCase = true)
+                })
+            }
+
+            fun navegar(destino: Pantalla) {
+                if (!authViewModel.sesionVigente(generacion) || accountsViewModel.desactivando) return
+                if (destino == Pantalla.INGRESOS || destino == Pantalla.GASTOS) {
+                    if (!pantallaActual.value.esSeccionPrincipal) return
+                    regresoMovimiento.value = pantallaActual.value
+                }
+                pantallaActual.value = destino
+            }
+
             val token = "Bearer ${usuario.access_token}"
 
             val pantalla = pantallaActual.value
@@ -159,7 +177,7 @@ private fun PantallasPrivadas(
                     if (pantalla.esSeccionPrincipal) {
                         BarraNavegacion(
                             pantalla = pantalla,
-                            habilitada = !authViewModel.operacionEnCurso,
+                            habilitada = !authViewModel.operacionEnCurso && !accountsViewModel.desactivando,
                             onSeleccionar = { destino ->
                                 if (pantallaActual.value.esSeccionPrincipal && !authViewModel.operacionEnCurso) {
                                     navegar(destino)
@@ -187,7 +205,15 @@ private fun PantallasPrivadas(
                             onCreate = { navegar(Pantalla.CREAR_CUENTA) },
                             onIncome = { navegar(Pantalla.INGRESOS) },
                             onCategories = { navegar(Pantalla.CATEGORIAS) },
-                            accountsViewModel = viewModel { AccountsViewModel(AccountsRepository(apiPrivada)) }
+                            accountsViewModel = accountsViewModel,
+                            onEdit = { cuentaId ->
+                                if (pantallaActual.value == Pantalla.CUENTAS &&
+                                    !accountsViewModel.desactivando && authViewModel.sesionVigente(generacion)
+                                ) {
+                                    cuentaParaEditar.value = cuentaId
+                                    navegar(Pantalla.EDITAR_CUENTA)
+                                }
+                            }
                         )
 
                         Pantalla.CATEGORIAS -> CategoriesScreen(
@@ -211,6 +237,29 @@ private fun PantallasPrivadas(
                                 CreateAccountViewModel(CreateAccountRepository(apiPrivada))
                             }
                         )
+
+                        Pantalla.EDITAR_CUENTA -> {
+                            val cuentaId = cuentaParaEditar.value
+                            if (cuentaId == null) {
+                                LaunchedEffect(Unit) { navegar(Pantalla.CUENTAS) }
+                            } else {
+                                val propietarioEdicion = rememberViewModelStoreOwner(savedStateRegistryOwner = null)
+                                val editAccountViewModel: EditAccountViewModel = viewModel(
+                                    viewModelStoreOwner = propietarioEdicion
+                                ) { EditAccountViewModel(AccountsRepository(apiPrivada), cuentaId) }
+                                EditAccountScreen(
+                                    token = token,
+                                    onBack = { navegar(Pantalla.CUENTAS) },
+                                    onSaved = {
+                                        if (authViewModel.sesionVigente(generacion)) {
+                                            navegar(Pantalla.CUENTAS)
+                                            Toast.makeText(contexto, "Cuenta actualizada", Toast.LENGTH_SHORT).show()
+                                        }
+                                    },
+                                    editAccountViewModel = editAccountViewModel
+                                )
+                            }
+                        }
 
                         Pantalla.INGRESOS -> {
                             val incomeViewModel: IncomeViewModel = viewModel {

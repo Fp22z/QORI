@@ -1,12 +1,12 @@
 from datetime import date
 from decimal import Decimal
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, HTTPException
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 from sqlalchemy import text
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from starlette.concurrency import run_in_threadpool
 
 from database import engine
@@ -116,3 +116,134 @@ def list_accounts(user_id: UUID = Depends(require_user_id)):
             return [AccountResponse(**row) for row in rows]
     except SQLAlchemyError as error:
         raise HTTPException(503, "No se pudieron consultar las cuentas.") from error
+
+
+class UpdateAccountRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+    type: Literal["CASH", "BANK", "DIGITAL_WALLET"]
+
+
+class AccountEditResponse(BaseModel):
+    id: UUID
+    name: str
+    type: Literal["CASH", "BANK", "DIGITAL_WALLET"]
+    currency: Literal["PEN", "USD"]
+    opening_on: date
+
+
+@router.get("/cuentas/{account_id}", response_model=AccountEditResponse)
+def get_account_for_edit(account_id: UUID, user_id: UUID = Depends(require_user_id)):
+    try:
+        with engine.connect() as connection:
+            row = connection.execute(text("""
+                SELECT id, name, type, currency, opening_on
+                FROM qori.accounts
+                WHERE id = :account_id AND user_id = :user_id AND status = 'ACTIVE'
+            """), {"account_id": account_id, "user_id": user_id}).mappings().one_or_none()
+    except SQLAlchemyError as error:
+        raise HTTPException(503, "No se pudo consultar la cuenta. Intenta nuevamente.") from error
+
+    if row is None:
+        raise HTTPException(404, "Cuenta activa no encontrada.")
+    return AccountEditResponse(**row)
+
+
+@router.patch("/cuentas/{account_id}", response_model=AccountEditResponse)
+def update_account(
+    account_id: UUID,
+    account: UpdateAccountRequest,
+    user_id: UUID = Depends(require_user_id),
+):
+    params = {"account_id": account_id, "user_id": user_id, "name": account.name, "type": account.type}
+
+    try:
+        with engine.begin() as connection:
+            row = connection.execute(text("""
+                UPDATE qori.accounts
+                SET name = :name, type = :type
+                WHERE id = :account_id AND user_id = :user_id AND status = 'ACTIVE'
+                RETURNING id, name, type, currency, opening_on
+            """), params).mappings().one_or_none()
+    except IntegrityError as error:
+        if getattr(getattr(error.orig, "diag", None), "constraint_name", None) == "accounts_active_name":
+            raise HTTPException(409, "Ya tienes una cuenta activa con ese nombre y moneda.") from error
+        raise HTTPException(503, "No se pudo actualizar la cuenta. Intenta nuevamente.") from error
+    except SQLAlchemyError as error:
+        raise HTTPException(503, "No se pudo actualizar la cuenta. Intenta nuevamente.") from error
+
+    if row is None:
+        raise HTTPException(404, "Cuenta activa no encontrada.")
+    return AccountEditResponse(**row)
+
+
+@router.patch("/cuentas/{account_id}/desactivar", status_code=204)
+def archive_account(account_id: UUID, user_id: UUID = Depends(require_user_id)):
+    params = {"account_id": account_id, "user_id": user_id}
+    try:
+        with engine.begin() as connection:
+            connection.execute(text("SET TRANSACTION ISOLATION LEVEL READ COMMITTED"))
+            estado = connection.execute(text("""
+                SELECT status FROM qori.accounts
+                WHERE id = :account_id AND user_id = :user_id
+                FOR UPDATE
+            """), params).scalar_one_or_none()
+
+            if estado is None:
+                raise HTTPException(404, "Cuenta no encontrada.")
+            if estado == "ARCHIVED":
+                return
+
+            # Después de tomar el bloqueo se leen los movimientos ya confirmados.
+            # El saldo registrado usa la misma fórmula que /saldos, antes de restar reservas.
+            datos = connection.execute(text("""
+                SELECT a.opening_balance + COALESCE((
+                    SELECT SUM(CASE WHEN t.type = 'INCOME' THEN t.amount ELSE -t.amount END)
+                    FROM qori.transactions t
+                    WHERE t.user_id = a.user_id AND t.account_id = a.id AND t.status = 'CONFIRMED'
+                ), 0) + COALESCE((
+                    SELECT SUM(CASE WHEN t.to_account_id = a.id THEN t.amount ELSE -t.amount END)
+                    FROM qori.internal_transfers t
+                    WHERE t.user_id = a.user_id AND t.status = 'CONFIRMED'
+                      AND (t.from_account_id = a.id OR t.to_account_id = a.id)
+                ), 0) AS registered_balance,
+                EXISTS (
+                    SELECT 1 FROM qori.goal_reservations r
+                    WHERE r.account_id = a.id AND r.status = 'ACTIVE'
+                ) AS has_reservations,
+                EXISTS (
+                    SELECT 1 FROM qori.transactions t
+                    WHERE t.user_id = a.user_id AND t.account_id = a.id AND t.status = 'PENDING'
+                ) OR EXISTS (
+                    SELECT 1 FROM qori.internal_transfers t
+                    WHERE t.user_id = a.user_id AND t.status = 'PENDING'
+                      AND (t.from_account_id = a.id OR t.to_account_id = a.id)
+                ) AS has_pending
+                FROM qori.accounts a
+                WHERE a.id = :account_id AND a.user_id = :user_id
+            """), params).mappings().one()
+
+            if datos["has_pending"]:
+                raise HTTPException(409, {
+                    "code": "CUENTA_CON_PENDIENTES",
+                    "mensaje": "Resuelve las operaciones pendientes de la cuenta antes de desactivarla.",
+                })
+            if datos["has_reservations"]:
+                raise HTTPException(409, {
+                    "code": "CUENTA_CON_RESERVAS",
+                    "mensaje": "La cuenta tiene reservas activas.",
+                })
+            if datos["registered_balance"] != 0:
+                raise HTTPException(409, {
+                    "code": "CUENTA_CON_SALDO",
+                    "mensaje": "El saldo registrado de la cuenta debe ser cero.",
+                })
+
+            connection.execute(text("""
+                UPDATE qori.accounts
+                SET status = 'ARCHIVED', archived_at = CURRENT_TIMESTAMP
+                WHERE id = :account_id AND user_id = :user_id
+            """), params)
+    except SQLAlchemyError as error:
+        raise HTTPException(503, "No se pudo desactivar la cuenta. Intenta nuevamente.") from error
