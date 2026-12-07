@@ -74,6 +74,7 @@ class AdministrarCategoriasTest(unittest.TestCase):
             INSERT INTO transactions VALUES (?, ?, ?, ?, 'INCOME', '19.25', '2024-01-01',
                 NULL, 'CONFIRMED', NULL, NULL)
         """, (str(self.movimiento), str(self.usuario), str(self.cuenta), str(self.propia)))
+        self.sql.execute("ALTER TABLE transactions ADD COLUMN source TEXT NOT NULL DEFAULT 'MANUAL'")
         self.sql.commit()
         self.consultas = []
         motor = SimpleNamespace(connect=self.conectar, begin=self.transaccion)

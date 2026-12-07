@@ -110,6 +110,6 @@ class HistorialRepositoryTest {
         const val CUENTA = "abe89500-bfa3-4858-a76c-17e1f607d296"
         const val DIA = "2026-01-10"
         const val cuenta = """{"id":"$CUENTA","name":"Ahorros","currency":"USD"}"""
-        const val item = """{"id":"$ID","type":"EXPENSE","occurred_on":"$DIA","amount":"900719925474099.01","account":$cuenta,"category":null,"description":null}"""
+        const val item = """{"id":"$ID","type":"EXPENSE","occurred_on":"$DIA","amount":"900719925474099.01","account":$cuenta,"category":null,"description":null,"status":"CONFIRMED","can_manage":true}"""
     }
 }

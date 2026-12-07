@@ -162,8 +162,10 @@ private fun PantallasPrivadas(
                 })
             }
 
+            val historialViewModel: HistorialViewModel = viewModel { HistorialViewModel(HistorialRepository(apiPrivada)) }
+
             fun navegar(destino: Pantalla) {
-                if (!authViewModel.sesionVigente(generacion) || accountsViewModel.desactivando) return
+                if (!authViewModel.sesionVigente(generacion) || accountsViewModel.desactivando || historialViewModel.anulando) return
                 if (destino == Pantalla.INGRESOS || destino == Pantalla.GASTOS) {
                     if (!pantallaActual.value.esSeccionPrincipal) return
                     regresoMovimiento.value = pantallaActual.value
@@ -181,7 +183,8 @@ private fun PantallasPrivadas(
                     if (pantalla.esSeccionPrincipal) {
                         BarraNavegacion(
                             pantalla = pantalla,
-                            habilitada = !authViewModel.operacionEnCurso && !accountsViewModel.desactivando,
+                            habilitada = !authViewModel.operacionEnCurso &&
+                                !accountsViewModel.desactivando && !historialViewModel.anulando,
                             onSeleccionar = { destino ->
                                 if (pantallaActual.value.esSeccionPrincipal && !authViewModel.operacionEnCurso) {
                                     navegar(destino)
@@ -333,7 +336,7 @@ private fun PantallasPrivadas(
                             token = token,
                             onIngreso = { navegar(Pantalla.INGRESOS) },
                             onGasto = { navegar(Pantalla.GASTOS) },
-                            historialViewModel = viewModel { HistorialViewModel(HistorialRepository(apiPrivada)) },
+                            historialViewModel = historialViewModel,
                             onEditar = { id ->
                                 if (pantallaActual.value == Pantalla.MOVIMIENTOS && authViewModel.sesionVigente(generacion)) {
                                     movimientoParaEditar.value = id

@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.gson.JsonParseException
+import com.google.gson.JsonParser
 import com.google.gson.stream.MalformedJsonException
 import com.qori.app.data.model.CuentaHistorial
 import com.qori.app.data.model.CursorHistorial
@@ -13,6 +14,9 @@ import com.qori.app.data.model.FiltrosHistorial
 import com.qori.app.data.model.MovimientoHistorial
 import com.qori.app.repository.HistorialRepository
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
@@ -20,7 +24,10 @@ import kotlinx.coroutines.launch
 import retrofit2.HttpException
 import java.io.IOException
 
-internal class HistorialViewModel(private val repository: HistorialRepository) : ViewModel() {
+internal class HistorialViewModel(
+    private val repository: HistorialRepository,
+    alcance: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+) : ViewModel(alcance) {
 
     var filtros by mutableStateOf(FiltrosHistorial())
         private set
@@ -37,16 +44,25 @@ internal class HistorialViewModel(private val repository: HistorialRepository) :
     var errorFechas by mutableStateOf<String?>(null)
         private set
 
+    var anulando by mutableStateOf(false)
+        private set
+    var avisoAnulacion by mutableStateOf<String?>(null)
+        private set
+    var errorAnulacion by mutableStateOf<String?>(null)
+        private set
+
     private var siguiente by mutableStateOf<CursorHistorial?>(null)
     val hayMas: Boolean get() = siguiente != null
     private var consulta: Job? = null
 
     fun editarFiltros(nuevos: FiltrosHistorial) {
+        if (anulando) return
         filtros = nuevos
         errorFechas = null
     }
 
     fun aplicarFiltros(token: String) {
+        if (anulando) return
         val desde = filtros.desde
         val hasta = filtros.hasta
         if (desde != null && hasta != null && desde > hasta) {
@@ -61,15 +77,64 @@ internal class HistorialViewModel(private val repository: HistorialRepository) :
     fun recargar(token: String) = consultar(token, cursor = null)
 
     fun cargarMas(token: String) {
-        if (cargando) return
+        if (cargando || anulando) return
         val cursor = siguiente ?: return
         consultar(token, cursor)
     }
 
-    private fun consultar(token: String, cursor: CursorHistorial?) {
+    fun anular(token: String, id: String) {
+        if (anulando || cargando || movimientos.none { it.id == id && it.permiteCambios }) return
+        anulando = true
+        avisoAnulacion = null
+        errorAnulacion = null
+
+        viewModelScope.launch {
+            var actualizar = false
+            try {
+                repository.anular(token, id)
+                ensureActive()
+                movimientos = movimientos.map {
+                    if (it.id == id) it.copy(status = "CANCELLED", canManage = false) else it
+                }
+                avisoAnulacion = "Movimiento anulado."
+                actualizar = true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                ensureActive()
+                errorAnulacion = mensajeAnulacion(e)
+            } finally {
+                if (isActive) {
+                    anulando = false
+                    if (actualizar) consultar(token, cursor = null, conservarLista = true)
+                }
+            }
+        }
+    }
+
+    private fun mensajeAnulacion(fallo: Exception): String {
+        if (fallo is IOException) {
+            return "No se pudo confirmar la anulación. Actualiza el historial o intenta de nuevo."
+        }
+        if (fallo !is HttpException) return "No se pudo anular el movimiento."
+        return when (fallo.code()) {
+            401 -> "Tu sesión expiró. Inicia sesión nuevamente."
+            404 -> "Movimiento no encontrado."
+            409 -> fallo.response()?.errorBody()?.use { cuerpo ->
+                runCatching {
+                    JsonParser.parseString(cuerpo.string()).asJsonObject.get("detail").asString
+                }.getOrNull()
+            } ?: "Este movimiento ya no se puede anular."
+            422 -> "La anulación dejaría el saldo disponible por debajo de cero."
+            else -> "No se pudo anular el movimiento. Intenta nuevamente."
+        }
+    }
+
+    private fun consultar(token: String, cursor: CursorHistorial?, conservarLista: Boolean = false) {
+        if (anulando) return
         consulta?.cancel()
         val seleccion = filtrosAplicados
-        if (cursor == null) {
+        if (cursor == null && !conservarLista) {
             movimientos = emptyList()
             siguiente = null
         }

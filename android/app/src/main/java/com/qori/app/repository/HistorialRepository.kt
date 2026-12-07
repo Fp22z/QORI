@@ -17,6 +17,12 @@ internal class HistorialRepository(private val apiService: ApiService) {
         val cuentas: List<CuentaHistorial>?
     )
 
+    suspend fun anular(token: String, id: String) {
+        val respuesta = apiService.cancelMovement(token, id)
+        if (!respuesta.isSuccessful) throw HttpException(respuesta)
+        require(respuesta.code() == 204)
+    }
+
     suspend fun consultar(
         token: String,
         filtros: FiltrosHistorial,
@@ -34,6 +40,7 @@ internal class HistorialRepository(private val apiService: ApiService) {
             LocalDate.parse(movimiento.occurredOn)
             validarCuenta(movimiento.account)
             require(movimiento.type == "INCOME" || movimiento.type == "EXPENSE")
+            require(movimiento.status == "CONFIRMED" || movimiento.status == "CANCELLED")
             require(movimiento.amount.signum() > 0 && movimiento.amount.scale() <= 2)
             movimiento
         }

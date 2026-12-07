@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
@@ -54,12 +56,41 @@ internal fun MovimientosScreen(
     val cuentas = listOf(null to "Todas") + historialViewModel.cuentas.map { it.id to "${it.name} (${it.currency})" }
     val error = historialViewModel.error
     val cargando = historialViewModel.cargando
+    val anulando = historialViewModel.anulando
+    val aviso = historialViewModel.avisoAnulacion
+    val errorAnulacion = historialViewModel.errorAnulacion
+    val lista = rememberLazyListState()
+    var porAnular by remember { mutableStateOf<MovimientoHistorial?>(null) }
+
+    LaunchedEffect(aviso, errorAnulacion) {
+        if (aviso != null || errorAnulacion != null) lista.scrollToItem(0)
+    }
+    porAnular?.let { movimiento ->
+        AlertDialog(
+            onDismissRequest = { porAnular = null },
+            title = { Text("Anular movimiento") },
+            text = {
+                Text("La anulación ajustará el saldo con el importe vigente y se conservará en el historial. " +
+                    "No se puede deshacer desde esta pantalla.")
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    porAnular = null
+                    historialViewModel.anular(token, movimiento.id)
+                }) { Text("Anular") }
+            },
+            dismissButton = {
+                TextButton(onClick = { porAnular = null }) { Text("Cancelar") }
+            }
+        )
+    }
 
     LaunchedEffect(token) {
         historialViewModel.recargar(token)
     }
 
     LazyColumn(
+        state = lista,
         modifier = Modifier.fillMaxSize().safeDrawingPadding(),
         contentPadding = PaddingValues(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -67,8 +98,8 @@ internal fun MovimientosScreen(
         item {
             Column {
                 Text("Movimientos", style = MaterialTheme.typography.headlineSmall)
-                Button(onClick = onIngreso) { Text("Registrar ingreso") }
-                Button(onClick = onGasto) { Text("Registrar gasto") }
+                Button(onClick = onIngreso, enabled = !anulando) { Text("Registrar ingreso") }
+                Button(onClick = onGasto, enabled = !anulando) { Text("Registrar gasto") }
             }
         }
         item {
@@ -89,34 +120,42 @@ internal fun MovimientosScreen(
                     Text(it, color = MaterialTheme.colorScheme.error)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { historialViewModel.aplicarFiltros(token) }, enabled = !cargando) {
+                    Button(onClick = { historialViewModel.aplicarFiltros(token) }, enabled = !cargando && !anulando) {
                         Text("Aplicar filtros")
                     }
-                    TextButton(enabled = !cargando, onClick = {
+                    TextButton(enabled = !cargando && !anulando, onClick = {
                         historialViewModel.editarFiltros(FiltrosHistorial())
                         historialViewModel.aplicarFiltros(token)
                     }) { Text("Limpiar") }
                 }
-                TextButton(enabled = !cargando, onClick = { historialViewModel.recargar(token) }) {
+                TextButton(enabled = !cargando && !anulando, onClick = { historialViewModel.recargar(token) }) {
                     Text("Actualizar historial")
                 }
             }
         }
 
+        if (aviso != null) item { Text(aviso) }
+        if (errorAnulacion != null) item { Text(errorAnulacion, color = MaterialTheme.colorScheme.error) }
+        if (anulando) item { Text("Anulando movimiento…") }
         if (error != null) {
             item { Text(error, color = MaterialTheme.colorScheme.error) }
         }
         if (!cargando && error == null && historialViewModel.movimientos.isEmpty()) {
-            item { Text("No hay movimientos confirmados para los filtros seleccionados.") }
+            item { Text("No hay movimientos para los filtros seleccionados.") }
         }
         items(historialViewModel.movimientos, key = { it.id }) { movimiento ->
-            FilaMovimiento(movimiento, onEditar = { onEditar(movimiento.id) })
+            FilaMovimiento(
+                movimiento,
+                habilitado = !anulando && !cargando,
+                onEditar = { onEditar(movimiento.id) },
+                onAnular = { porAnular = movimiento }
+            )
         }
         if (cargando) {
             item { CircularProgressIndicator() }
         } else if (historialViewModel.hayMas) {
             item {
-                OutlinedButton(onClick = { historialViewModel.cargarMas(token) }) {
+                OutlinedButton(onClick = { historialViewModel.cargarMas(token) }, enabled = !anulando) {
                     Text(if (error == null) "Cargar más" else "Reintentar página")
                 }
             }
@@ -169,7 +208,12 @@ private fun FiltroFecha(etiqueta: String, fecha: LocalDate?, onCambiar: (LocalDa
 }
 
 @Composable
-private fun FilaMovimiento(movimiento: MovimientoHistorial, onEditar: () -> Unit) {
+private fun FilaMovimiento(
+    movimiento: MovimientoHistorial,
+    habilitado: Boolean,
+    onEditar: () -> Unit,
+    onAnular: () -> Unit
+) {
     val tipo = if (movimiento.type == "INCOME") "Ingreso" else "Gasto"
     val signo = if (movimiento.type == "INCOME") "+" else "−"
     val formatoImporte = remember {
@@ -189,7 +233,13 @@ private fun FilaMovimiento(movimiento: MovimientoHistorial, onEditar: () -> Unit
             Text("$fecha · ${movimiento.account.name}")
             movimiento.category?.takeIf { it.isNotBlank() }?.let { Text(it) }
             movimiento.description?.takeIf { it.isNotBlank() }?.let { Text(it) }
-            TextButton(onClick = onEditar) { Text("Editar movimiento") }
+            if (movimiento.esAnulado) {
+                Text("Anulado", color = MaterialTheme.colorScheme.error)
+            }
+            if (movimiento.permiteCambios) {
+                TextButton(onClick = onEditar, enabled = habilitado) { Text("Editar movimiento") }
+                TextButton(onClick = onAnular, enabled = habilitado) { Text("Anular movimiento") }
+            }
         }
     }
 }

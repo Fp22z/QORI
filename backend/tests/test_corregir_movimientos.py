@@ -19,7 +19,7 @@ def uid(n):
     return str(UUID(int=n))
 
 
-class CorregirMovimientosTest(unittest.TestCase):
+class MovimientosConDatos(unittest.TestCase):
     def setUp(self):
         self.sql = sqlite3.connect(":memory:", check_same_thread=False)
         self.sql.row_factory = sqlite3.Row
@@ -50,6 +50,7 @@ class CorregirMovimientosTest(unittest.TestCase):
             (uid(11), uid(100), uid(1), uid(2), "INCOME", 50, uid(21), "huella-original"),
             (uid(12), uid(100), uid(1), uid(3), "EXPENSE", 20, uid(22), "gasto-original"),
         ])
+        self.sql.execute("ALTER TABLE transactions ADD COLUMN cancelled_at TEXT")
         self.sql.execute("INSERT INTO goal_reservations VALUES (?, 5, 'ACTIVE')", (uid(1),))
         self.sql.commit()
 
@@ -115,6 +116,7 @@ class CorregirMovimientosTest(unittest.TestCase):
             "user_id": uid(100), "account_id": uid(1)
         }).scalar_one()
 
+class CorregirMovimientosTest(MovimientosConDatos):
     def test_corrige_ingreso_conservando_identidad_confirmacion_e_historial(self):
         self.assertEqual(self.saldo(), 35)
         datos = self.datos(amount="45", category_id=uid(6), occurred_on="2024-02-01")

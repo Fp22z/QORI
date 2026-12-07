@@ -72,6 +72,7 @@ class HistorialMovimientosTest(unittest.TestCase):
                 (self.id(36), str(self.usuario), str(self.cuenta), self.id(22), "EXPENSE", "2026-01-06", "5.00", None, "CANCELLED"),
                 (self.id(37), str(self.usuario), str(self.cuenta), self.id(23), "EXPENSE", "2026-01-01", "1.00", None, "CONFIRMED"),
             ])
+            conexion.execute("ALTER TABLE transactions ADD COLUMN source TEXT NOT NULL DEFAULT 'MANUAL'")
             conexion.execute("PRAGMA query_only = ON")
             filas = [dict(fila) for fila in conexion.execute(
                 sql, {k: str(v) if isinstance(v, (UUID, date)) else v for k, v in parametros.items()}
@@ -86,10 +87,13 @@ class HistorialMovimientosTest(unittest.TestCase):
 
     def test_filtra_por_tipo(self):
         items = self.consultar(tipo="EXPENSE")["items"]
-        self.assertEqual([fila["id"] for fila in items], [self.id(32), self.id(37)])
-        self.assertEqual(items[0]["description"], "Almuerzo")
-        self.assertEqual(items[0]["amount"], "15.25")
-        self.assertEqual(items[0]["category"], "Alimentación")
+        self.assertEqual([fila["id"] for fila in items], [self.id(36), self.id(32), self.id(37)])
+        self.assertEqual(items[0]["status"], "CANCELLED")
+        self.assertFalse(items[0]["can_manage"])
+        self.assertEqual(items[1]["description"], "Almuerzo")
+        self.assertEqual(items[1]["amount"], "15.25")
+        self.assertEqual(items[1]["category"], "Alimentación")
+        self.assertTrue(items[1]["can_manage"])
 
     def test_filtra_por_cuenta_y_devuelve_opciones_incluida_archivada(self):
         data = self.consultar(cuenta_id=str(self.archivada), incluir_cuentas=True)
@@ -105,9 +109,9 @@ class HistorialMovimientosTest(unittest.TestCase):
         self.assertEqual(data["items"][0]["occurred_on"], "2026-01-03")
         self.assertEqual(len(self.consultar(hasta="2026-01-01")["items"]), 2)
 
-    def test_aisla_titular_y_solo_muestra_confirmados(self):
+    def test_aisla_titular_e_incluye_anulados_sin_mostrar_pendientes(self):
         filas = self.consultar()["items"]
-        self.assertEqual({fila["id"] for fila in filas}, {self.id(i) for i in (31, 32, 33, 37)})
+        self.assertEqual({fila["id"] for fila in filas}, {self.id(i) for i in (31, 32, 33, 36, 37)})
         self.assertIsNone(next(fila["category"] for fila in filas if fila["id"] == self.id(37)))
         self.app.dependency_overrides[movimientos.require_user_id] = lambda: self.otro
         self.assertEqual([fila["id"] for fila in self.consultar()["items"]], [self.id(35)])
@@ -121,14 +125,14 @@ class HistorialMovimientosTest(unittest.TestCase):
     def test_orden_estable_y_paginacion_en_empates(self):
         resultado = []
         filtros = {"limite": 1}
-        for _ in range(4):
+        for _ in range(5):
             data = self.consultar(**filtros)
             resultado.extend(fila["id"] for fila in data["items"])
             cursor = data["next_cursor"]
             if cursor is not None:
                 filtros.update(antes_fecha=cursor["occurred_on"], antes_id=cursor["id"])
         self.assertIsNone(cursor)
-        self.assertEqual(resultado, [self.id(i) for i in (32, 31, 37, 33)])
+        self.assertEqual(resultado, [self.id(i) for i in (36, 32, 31, 37, 33)])
 
     def test_entradas_invalidas_y_error_de_base_de_datos(self):
         for params in (

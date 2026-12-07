@@ -234,6 +234,8 @@ class HistoryMovement(BaseModel):
     account: HistoryAccount
     category: str | None
     description: str | None
+    status: Literal["CONFIRMED", "CANCELLED"]
+    can_manage: bool
 
 
 class HistoryCursor(BaseModel):
@@ -264,7 +266,7 @@ def list_movements(
     if (antes_fecha is None) != (antes_id is None):
         raise HTTPException(422, "La página requiere la fecha y el identificador del último movimiento.")
 
-    filtros = ["t.user_id = :user_id", "t.status = 'CONFIRMED'"]
+    filtros = ["t.user_id = :user_id", "t.status IN ('CONFIRMED', 'CANCELLED')"]
     parametros = {"user_id": user_id, "cantidad": limite + 1}
     for nombre, valor, condicion in (
         ("tipo", tipo, "t.type = :tipo"),
@@ -286,7 +288,8 @@ def list_movements(
             rows = connection.execute(text(f"""
                 SELECT t.id, t.type, t.occurred_on, t.amount, t.description,
                        a.id AS account_id, a.name AS account_name, a.currency,
-                       c.name AS category
+                       c.name AS category, t.status,
+                       (t.status = 'CONFIRMED' AND t.source = 'MANUAL' AND a.status = 'ACTIVE') AS can_manage
                 FROM qori.transactions t
                 JOIN qori.accounts a ON a.id = t.account_id AND a.user_id = t.user_id
                 LEFT JOIN qori.categories c ON c.id = t.category_id AND c.type = t.type
@@ -312,6 +315,7 @@ def list_movements(
         HistoryMovement(
             id=row["id"], type=row["type"], occurred_on=row["occurred_on"],
             amount=row["amount"], description=row["description"], category=row["category"],
+            status=row["status"], can_manage=row["can_manage"],
             account=HistoryAccount(id=row["account_id"], name=row["account_name"], currency=row["currency"]),
         )
         for row in rows[:limite]
@@ -450,3 +454,51 @@ def correct_movement(
         raise HTTPException(503, "No se pudo corregir el movimiento. Intenta nuevamente.") from error
 
     return IncomeResponse(id=movement_id)
+
+
+
+@router.patch("/movimientos/{movement_id}/anular", status_code=204)
+def cancel_movement(movement_id: UUID, user_id: UUID = Depends(require_user_id)):
+    identity = {"movement_id": movement_id, "user_id": user_id}
+    try:
+        with engine.begin() as connection:
+            connection.execute(text("SET TRANSACTION ISOLATION LEVEL READ COMMITTED"))
+            row = connection.execute(text("""
+                SELECT account_id, status, source, type, amount
+                FROM qori.transactions
+                WHERE id = :movement_id AND user_id = :user_id
+                FOR UPDATE
+            """), identity).mappings().one_or_none()
+
+            if row is None:
+                raise HTTPException(404, "Movimiento no encontrado.")
+            if row["source"] != "MANUAL" or row["status"] not in ("CONFIRMED", "CANCELLED"):
+                raise HTTPException(409, "Solo se pueden anular movimientos manuales confirmados.")
+            if row["status"] == "CANCELLED":
+                return
+
+            cuenta = {"account_id": row["account_id"], "user_id": user_id}
+            activa = connection.execute(text("""
+                SELECT id FROM qori.accounts
+                WHERE id = :account_id AND user_id = :user_id AND status = 'ACTIVE'
+                FOR UPDATE
+            """), cuenta).scalar_one_or_none()
+            if activa is None:
+                raise HTTPException(409, "No se puede anular un movimiento de una cuenta desactivada.")
+
+            saldo = connection.execute(text(AVAILABLE_BALANCE_SQL), cuenta).scalar_one()
+            efecto = -row["amount"] if row["type"] == "INCOME" else row["amount"]
+            if saldo + efecto < 0:
+                raise HTTPException(422, {
+                    "code": "SALDO_INSUFICIENTE",
+                    "mensaje": "La anulación dejaría el saldo disponible por debajo de cero.",
+                })
+
+            # El saldo solo suma filas CONFIRMED. Mantener la fila evita otra reversión en un reintento.
+            connection.execute(text("""
+                UPDATE qori.transactions
+                SET status = 'CANCELLED', cancelled_at = CURRENT_TIMESTAMP
+                WHERE id = :movement_id AND user_id = :user_id
+            """), identity)
+    except SQLAlchemyError as error:
+        raise HTTPException(503, "No se pudo anular el movimiento. Intenta nuevamente.") from error

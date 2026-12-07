@@ -139,6 +139,12 @@ interface ApiService {
         @Body correction: CorrectMovementRequest
     ): Response<IncomeResponse>
 
+    @PATCH("movimientos/{movement_id}/anular")
+    suspend fun cancelMovement(
+        @Header("Authorization") token: String,
+        @Path("movement_id") id: String
+    ): Response<Unit>
+
     @GET("saldos")
     suspend fun listBalances(@Header("Authorization") token: String): Response<BalancesResponse>
 
