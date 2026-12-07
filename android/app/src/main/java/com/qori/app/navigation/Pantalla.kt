@@ -17,6 +17,7 @@ enum class Pantalla(val esSeccionPrincipal: Boolean = false) {
     CATEGORIAS,
     CREAR_CUENTA,
     EDITAR_CUENTA,
+    EDITAR_MOVIMIENTO,
     INGRESOS,
     GASTOS,
     SALDOS,

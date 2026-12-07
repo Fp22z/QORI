@@ -7,6 +7,7 @@ import com.qori.app.data.model.BalancesResponse
 import com.qori.app.data.model.CategoryResponse
 import com.qori.app.data.model.CreateCategoryRequest
 import com.qori.app.data.model.ConfirmacionResponse
+import com.qori.app.data.model.CorrectMovementRequest
 import com.qori.app.data.model.CreateAccountRequest
 import com.qori.app.data.model.CreateAccountResponse
 import com.qori.app.data.model.CreateExpenseRequest
@@ -17,6 +18,7 @@ import com.qori.app.data.model.IncomeResponse
 import com.qori.app.data.model.LoginRequest
 import com.qori.app.data.model.LoginResponse
 import com.qori.app.data.model.ManagedCategory
+import com.qori.app.data.model.MovementCorrectionResponse
 import com.qori.app.data.model.RenameCategoryRequest
 import com.qori.app.data.model.ProfileResponse
 import com.qori.app.data.model.RecoveryRequest
@@ -124,6 +126,19 @@ interface ApiService {
     ): Response<ConfirmacionResponse>
 
     // HU10 - Consultar saldos
+    @GET("movimientos/{movement_id}/correccion")
+    suspend fun getMovementForCorrection(
+        @Header("Authorization") token: String,
+        @Path("movement_id") id: String
+    ): Response<MovementCorrectionResponse>
+
+    @PATCH("movimientos/{movement_id}/correccion")
+    suspend fun correctMovement(
+        @Header("Authorization") token: String,
+        @Path("movement_id") id: String,
+        @Body correction: CorrectMovementRequest
+    ): Response<IncomeResponse>
+
     @GET("saldos")
     suspend fun listBalances(@Header("Authorization") token: String): Response<BalancesResponse>
 

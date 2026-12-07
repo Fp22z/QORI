@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from decimal import Decimal
 from hashlib import sha256
 from typing import Literal
@@ -14,6 +14,28 @@ from database import engine
 from routers.session import require_user_id
 
 router = APIRouter()
+
+AVAILABLE_BALANCE_SQL = """
+SELECT a.opening_balance
+    + COALESCE((
+        SELECT SUM(CASE WHEN type = 'INCOME' THEN amount ELSE -amount END)
+        FROM qori.transactions
+        WHERE user_id = a.user_id AND account_id = a.id AND status = 'CONFIRMED'
+    ), 0)
+    + COALESCE((
+        SELECT SUM(CASE WHEN to_account_id = a.id THEN amount ELSE -amount END)
+        FROM qori.internal_transfers
+        WHERE user_id = a.user_id AND status = 'CONFIRMED'
+          AND (from_account_id = a.id OR to_account_id = a.id)
+    ), 0)
+    - COALESCE((
+        SELECT SUM(amount)
+        FROM qori.goal_reservations
+        WHERE account_id = a.id AND status = 'ACTIVE'
+    ), 0)
+FROM qori.accounts a
+WHERE a.id = :account_id AND a.user_id = :user_id AND a.status = 'ACTIVE'
+"""
 
 
 class CreateIncomeRequest(BaseModel):
@@ -153,27 +175,7 @@ def create_expense(expense: CreateExpenseRequest, user_id: UUID = Depends(requir
                 raise HTTPException(422, "Selecciona una categoría de gasto válida.")
 
             # La cuenta ya está bloqueada. Esta nueva consulta ve el saldo tras la espera.
-            available_balance = connection.execute(text("""
-                SELECT a.opening_balance
-                    + COALESCE((
-                        SELECT SUM(CASE WHEN type = 'INCOME' THEN amount ELSE -amount END)
-                        FROM qori.transactions
-                        WHERE user_id = a.user_id AND account_id = a.id AND status = 'CONFIRMED'
-                    ), 0)
-                    + COALESCE((
-                        SELECT SUM(CASE WHEN to_account_id = a.id THEN amount ELSE -amount END)
-                        FROM qori.internal_transfers
-                        WHERE user_id = a.user_id AND status = 'CONFIRMED'
-                          AND (from_account_id = a.id OR to_account_id = a.id)
-                    ), 0)
-                    - COALESCE((
-                        SELECT SUM(amount)
-                        FROM qori.goal_reservations
-                        WHERE account_id = a.id AND status = 'ACTIVE'
-                    ), 0)
-                FROM qori.accounts a
-                WHERE a.id = :account_id AND a.user_id = :user_id AND a.status = 'ACTIVE'
-            """), {"account_id": expense.account_id, "user_id": user_id}).scalar_one()
+            available_balance = connection.execute(text(AVAILABLE_BALANCE_SQL), {"account_id": expense.account_id, "user_id": user_id}).scalar_one()
             if expense.amount > available_balance:
                 raise HTTPException(422, {
                     "code": "SALDO_INSUFICIENTE",
@@ -319,3 +321,132 @@ def list_movements(
         ultimo = items[-1]
         siguiente = HistoryCursor(occurred_on=ultimo.occurred_on, id=ultimo.id)
     return HistoryResponse(items=items, next_cursor=siguiente, accounts=cuentas)
+
+
+
+class CorrectMovementRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    revision: str = Field(pattern=r"^[0-9a-f]{64}$")
+    category_id: UUID
+    occurred_on: date
+    amount: Decimal = Field(gt=0, max_digits=19, decimal_places=2)
+
+
+class MovementCorrectionResponse(BaseModel):
+    id: UUID
+    type: Literal["INCOME", "EXPENSE"]
+    account: HistoryAccount
+    opening_on: date
+    category_id: UUID
+    category: str | None
+    occurred_on: date
+    amount: Decimal
+    revision: str
+
+
+def movement_revision(row) -> str:
+    actualizado = row["updated_at"].astimezone(timezone.utc).isoformat()
+    version = f"{actualizado}|{row['amount']:.2f}|{row['occurred_on']}|{row['category_id']}"
+    return sha256(version.encode()).hexdigest()
+
+
+def require_correctable_movement(row):
+    if row is None:
+        raise HTTPException(404, "Movimiento no encontrado.")
+    if row["status"] != "CONFIRMED" or row["source"] != "MANUAL":
+        raise HTTPException(409, "Solo se pueden corregir movimientos manuales confirmados.")
+
+
+@router.get("/movimientos/{movement_id}/correccion", response_model=MovementCorrectionResponse)
+def get_movement_for_correction(movement_id: UUID, user_id: UUID = Depends(require_user_id)):
+    try:
+        with engine.connect() as connection:
+            row = connection.execute(text("""
+                SELECT t.id, t.type, t.status, t.source, t.amount, t.occurred_on, t.updated_at,
+                       t.category_id, c.name AS category, a.id AS account_id, a.name AS account_name,
+                       a.currency, a.opening_on, a.status AS account_status
+                FROM qori.transactions t
+                JOIN qori.accounts a ON a.id = t.account_id AND a.user_id = t.user_id
+                LEFT JOIN qori.categories c ON c.id = t.category_id AND c.type = t.type
+                    AND (c.is_system OR c.user_id = t.user_id)
+                WHERE t.id = :movement_id AND t.user_id = :user_id
+            """), {"movement_id": movement_id, "user_id": user_id}).mappings().one_or_none()
+    except SQLAlchemyError as error:
+        raise HTTPException(503, "No se pudo consultar el movimiento.") from error
+
+    require_correctable_movement(row)
+    if row["account_status"] != "ACTIVE":
+        raise HTTPException(409, "No se puede corregir un movimiento de una cuenta desactivada.")
+    return MovementCorrectionResponse(
+        id=row["id"], type=row["type"], occurred_on=row["occurred_on"], amount=row["amount"],
+        account=HistoryAccount(id=row["account_id"], name=row["account_name"], currency=row["currency"]),
+        opening_on=row["opening_on"], category_id=row["category_id"], category=row["category"],
+        revision=movement_revision(row),
+    )
+
+
+@router.patch("/movimientos/{movement_id}/correccion", response_model=IncomeResponse)
+def correct_movement(
+    movement_id: UUID, correction: CorrectMovementRequest, user_id: UUID = Depends(require_user_id),
+):
+    identity = {"movement_id": movement_id, "user_id": user_id}
+    try:
+        with engine.begin() as connection:
+            connection.execute(text("SET TRANSACTION ISOLATION LEVEL READ COMMITTED"))
+            row = connection.execute(text("""
+                SELECT account_id, category_id, type, status, source, amount, occurred_on, updated_at
+                FROM qori.transactions
+                WHERE id = :movement_id AND user_id = :user_id
+                FOR UPDATE
+            """), identity).mappings().one_or_none()
+            require_correctable_movement(row)
+
+            cuenta = {"account_id": row["account_id"], "user_id": user_id}
+            apertura = connection.execute(text("""
+                SELECT opening_on FROM qori.accounts
+                WHERE id = :account_id AND user_id = :user_id AND status = 'ACTIVE'
+                FOR UPDATE
+            """), cuenta).scalar_one_or_none()
+            if apertura is None:
+                raise HTTPException(409, "No se puede corregir un movimiento de una cuenta desactivada.")
+
+            if (correction.amount == row["amount"] and correction.occurred_on == row["occurred_on"]
+                    and correction.category_id == row["category_id"]):
+                return IncomeResponse(id=movement_id)
+            if correction.revision != movement_revision(row):
+                raise HTTPException(409, "El movimiento cambió. Vuelve a cargarlo antes de guardar.")
+
+            hoy = datetime.now(ZoneInfo("America/Lima")).date()
+            if not apertura <= correction.occurred_on <= hoy:
+                raise HTTPException(422, "La fecha debe estar entre la apertura de la cuenta y hoy.")
+
+            categoria = connection.execute(text("""
+                SELECT id FROM qori.categories
+                WHERE id = :category_id AND status = 'ACTIVE' AND type = :type
+                  AND (is_system OR user_id = :user_id)
+                FOR SHARE
+            """), {"category_id": correction.category_id, "type": row["type"], "user_id": user_id}).scalar_one_or_none()
+            if categoria is None:
+                raise HTTPException(422, "Selecciona una categoría activa del mismo tipo.")
+
+            diferencia = correction.amount - row["amount"]
+            efecto = diferencia if row["type"] == "INCOME" else -diferencia
+            # El saldo calculado aún incluye el importe anterior.
+            if efecto < 0:
+                saldo = connection.execute(text(AVAILABLE_BALANCE_SQL), cuenta).scalar_one()
+                if saldo + efecto < 0:
+                    raise HTTPException(422, {
+                        "code": "SALDO_INSUFICIENTE",
+                        "mensaje": "La corrección supera el saldo disponible de la cuenta.",
+                    })
+
+            connection.execute(text("""
+                UPDATE qori.transactions
+                SET amount = :amount, occurred_on = :occurred_on, category_id = :category_id
+                WHERE id = :movement_id AND user_id = :user_id
+            """), {**identity, **correction.model_dump(exclude={"revision"})})
+    except SQLAlchemyError as error:
+        raise HTTPException(503, "No se pudo corregir el movimiento. Intenta nuevamente.") from error
+
+    return IncomeResponse(id=movement_id)

@@ -47,7 +47,8 @@ internal fun MovimientosScreen(
     token: String,
     onIngreso: () -> Unit,
     onGasto: () -> Unit,
-    historialViewModel: HistorialViewModel
+    historialViewModel: HistorialViewModel,
+    onEditar: (String) -> Unit
 ) {
     val filtros = historialViewModel.filtros
     val cuentas = listOf(null to "Todas") + historialViewModel.cuentas.map { it.id to "${it.name} (${it.currency})" }
@@ -109,7 +110,7 @@ internal fun MovimientosScreen(
             item { Text("No hay movimientos confirmados para los filtros seleccionados.") }
         }
         items(historialViewModel.movimientos, key = { it.id }) { movimiento ->
-            FilaMovimiento(movimiento)
+            FilaMovimiento(movimiento, onEditar = { onEditar(movimiento.id) })
         }
         if (cargando) {
             item { CircularProgressIndicator() }
@@ -168,7 +169,7 @@ private fun FiltroFecha(etiqueta: String, fecha: LocalDate?, onCambiar: (LocalDa
 }
 
 @Composable
-private fun FilaMovimiento(movimiento: MovimientoHistorial) {
+private fun FilaMovimiento(movimiento: MovimientoHistorial, onEditar: () -> Unit) {
     val tipo = if (movimiento.type == "INCOME") "Ingreso" else "Gasto"
     val signo = if (movimiento.type == "INCOME") "+" else "−"
     val formatoImporte = remember {
@@ -188,6 +189,7 @@ private fun FilaMovimiento(movimiento: MovimientoHistorial) {
             Text("$fecha · ${movimiento.account.name}")
             movimiento.category?.takeIf { it.isNotBlank() }?.let { Text(it) }
             movimiento.description?.takeIf { it.isNotBlank() }?.let { Text(it) }
+            TextButton(onClick = onEditar) { Text("Editar movimiento") }
         }
     }
 }

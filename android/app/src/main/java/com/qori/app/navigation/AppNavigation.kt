@@ -31,12 +31,14 @@ import com.qori.app.repository.CreateAccountRepository
 import com.qori.app.repository.ExpenseRepository
 import com.qori.app.repository.HistorialRepository
 import com.qori.app.repository.IncomeRepository
+import com.qori.app.repository.MovementCorrectionRepository
 import com.qori.app.repository.ProfileRepository
 import com.qori.app.ui.screens.AccountsScreen
 import com.qori.app.ui.screens.BalancesScreen
 import com.qori.app.ui.screens.CategoriesScreen
 import com.qori.app.ui.screens.CreateAccountScreen
 import com.qori.app.ui.screens.EditAccountScreen
+import com.qori.app.ui.screens.EditMovementScreen
 import com.qori.app.ui.screens.ExpenseScreen
 import com.qori.app.ui.screens.HomeScreen
 import com.qori.app.ui.screens.IncomeScreen
@@ -56,6 +58,7 @@ import com.qori.app.viewmodel.EditAccountViewModel
 import com.qori.app.viewmodel.ExpenseViewModel
 import com.qori.app.viewmodel.HistorialViewModel
 import com.qori.app.viewmodel.IncomeViewModel
+import com.qori.app.viewmodel.MovementCorrectionViewModel
 import com.qori.app.viewmodel.ProfileViewModel
 
 @Composable
@@ -137,6 +140,7 @@ private fun PantallasPrivadas(
     key(generacion) {
         val regresoMovimiento = remember { mutableStateOf(Pantalla.MOVIMIENTOS) }
         val cuentaParaEditar = remember { mutableStateOf<String?>(null) }
+        val movimientoParaEditar = remember { mutableStateOf<String?>(null) }
 
         val apiPrivada = remember {
             RetrofitClient.apiPrivada { authViewModel.expirarSesion(generacion) }
@@ -329,8 +333,37 @@ private fun PantallasPrivadas(
                             token = token,
                             onIngreso = { navegar(Pantalla.INGRESOS) },
                             onGasto = { navegar(Pantalla.GASTOS) },
-                            historialViewModel = viewModel { HistorialViewModel(HistorialRepository(apiPrivada)) }
+                            historialViewModel = viewModel { HistorialViewModel(HistorialRepository(apiPrivada)) },
+                            onEditar = { id ->
+                                if (pantallaActual.value == Pantalla.MOVIMIENTOS && authViewModel.sesionVigente(generacion)) {
+                                    movimientoParaEditar.value = id
+                                    navegar(Pantalla.EDITAR_MOVIMIENTO)
+                                }
+                            }
                         )
+
+                        Pantalla.EDITAR_MOVIMIENTO -> {
+                            val id = movimientoParaEditar.value
+                            if (id == null) {
+                                LaunchedEffect(Unit) { navegar(Pantalla.MOVIMIENTOS) }
+                            } else {
+                                val propietarioCorreccion = rememberViewModelStoreOwner(savedStateRegistryOwner = null)
+                                val modelo: MovementCorrectionViewModel = viewModel(
+                                    viewModelStoreOwner = propietarioCorreccion
+                                ) { MovementCorrectionViewModel(MovementCorrectionRepository(apiPrivada), id) }
+                                EditMovementScreen(
+                                    token = token,
+                                    onBack = { navegar(Pantalla.MOVIMIENTOS) },
+                                    onSaved = {
+                                        if (authViewModel.sesionVigente(generacion)) {
+                                            navegar(Pantalla.MOVIMIENTOS)
+                                            Toast.makeText(contexto, "Movimiento corregido", Toast.LENGTH_SHORT).show()
+                                        }
+                                    },
+                                    modelo = modelo
+                                )
+                            }
+                        }
 
                         Pantalla.PLANIFICAR -> SeccionPendienteScreen(
                             titulo = "Planificar",
