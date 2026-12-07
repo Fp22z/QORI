@@ -32,6 +32,8 @@ import com.qori.app.repository.ExpenseRepository
 import com.qori.app.repository.HistorialRepository
 import com.qori.app.repository.IncomeRepository
 import com.qori.app.repository.MovementCorrectionRepository
+import com.qori.app.repository.TransferRepository
+import com.qori.app.repository.TransferenciaPendiente
 import com.qori.app.repository.ProfileRepository
 import com.qori.app.ui.screens.AccountsScreen
 import com.qori.app.ui.screens.BalancesScreen
@@ -48,6 +50,7 @@ import com.qori.app.ui.screens.ProfileScreen
 import com.qori.app.ui.screens.RecoverPasswordScreen
 import com.qori.app.ui.screens.RegistroScreen
 import com.qori.app.ui.screens.SeccionPendienteScreen
+import com.qori.app.ui.screens.TransferScreen
 import com.qori.app.viewmodel.AccountsViewModel
 import com.qori.app.viewmodel.AuthViewModel
 import com.qori.app.viewmodel.BalancesViewModel
@@ -59,6 +62,7 @@ import com.qori.app.viewmodel.ExpenseViewModel
 import com.qori.app.viewmodel.HistorialViewModel
 import com.qori.app.viewmodel.IncomeViewModel
 import com.qori.app.viewmodel.MovementCorrectionViewModel
+import com.qori.app.viewmodel.TransferViewModel
 import com.qori.app.viewmodel.ProfileViewModel
 
 @Composable
@@ -153,12 +157,18 @@ private fun PantallasPrivadas(
             val pendientesGastos = remember {
                 ConfirmacionesPendientes(contexto.noBackupFilesDir, usuarioId, ConfirmacionesPendientes.Tipo.GASTO)
             }
+            val pendienteTransferencia = remember {
+                TransferenciaPendiente(contexto.noBackupFilesDir, usuarioId)
+            }
             val accountsViewModel: AccountsViewModel = viewModel {
                 AccountsViewModel(AccountsRepository(apiPrivada), tieneConfirmacionPendiente = { cuentaId ->
                     ingresosAnteriores.tienePendienteDeCuenta(cuentaId) ||
                         gastosAnteriores.tienePendienteDeCuenta(cuentaId) ||
                         pendientesIngresos.leer()?.accountId.equals(cuentaId, ignoreCase = true) ||
-                        pendientesGastos.leer()?.accountId.equals(cuentaId, ignoreCase = true)
+                        pendientesGastos.leer()?.accountId.equals(cuentaId, ignoreCase = true) ||
+                        pendienteTransferencia.leer()?.let {
+                            it.origin.equals(cuentaId, ignoreCase = true) || it.target.equals(cuentaId, ignoreCase = true)
+                        } == true
                 })
             }
 
@@ -336,6 +346,7 @@ private fun PantallasPrivadas(
                             token = token,
                             onIngreso = { navegar(Pantalla.INGRESOS) },
                             onGasto = { navegar(Pantalla.GASTOS) },
+                            onTransferir = { navegar(Pantalla.TRANSFERENCIA) },
                             historialViewModel = historialViewModel,
                             onEditar = { id ->
                                 if (pantallaActual.value == Pantalla.MOVIMIENTOS && authViewModel.sesionVigente(generacion)) {
@@ -344,6 +355,24 @@ private fun PantallasPrivadas(
                                 }
                             }
                         )
+
+                        Pantalla.TRANSFERENCIA -> {
+                            val propietarioTransferencia = rememberViewModelStoreOwner(savedStateRegistryOwner = null)
+                            val modelo: TransferViewModel = viewModel(
+                                viewModelStoreOwner = propietarioTransferencia
+                            ) { TransferViewModel(TransferRepository(apiPrivada), pendienteTransferencia) }
+                            TransferScreen(
+                                token = token,
+                                onBack = { navegar(Pantalla.MOVIMIENTOS) },
+                                onSaved = {
+                                    if (authViewModel.sesionVigente(generacion)) {
+                                        navegar(Pantalla.MOVIMIENTOS)
+                                        Toast.makeText(contexto, "Transferencia confirmada", Toast.LENGTH_SHORT).show()
+                                    }
+                                },
+                                modelo = modelo
+                            )
+                        }
 
                         Pantalla.EDITAR_MOVIMIENTO -> {
                             val id = movimientoParaEditar.value

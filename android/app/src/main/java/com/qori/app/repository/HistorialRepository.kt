@@ -28,10 +28,17 @@ internal class HistorialRepository(private val apiService: ApiService) {
         filtros: FiltrosHistorial,
         cursor: CursorHistorial? = null
     ): Pagina {
-        val respuesta = apiService.listMovements(
-            token, filtros.tipo, filtros.cuentaId, filtros.desde?.toString(), filtros.hasta?.toString(),
-            cursor?.occurredOn, cursor?.id, incluirCuentas = cursor == null
-        )
+        val desde = filtros.desde?.toString()
+        val hasta = filtros.hasta?.toString()
+        val respuesta = if (filtros.tipo == "TRANSFER") {
+            apiService.listTransfers(
+                token, filtros.cuentaId, desde, hasta, cursor?.occurredOn, cursor?.id, cursor == null
+            )
+        } else {
+            apiService.listMovements(
+                token, filtros.tipo, filtros.cuentaId, desde, hasta, cursor?.occurredOn, cursor?.id, cursor == null
+            )
+        }
         if (!respuesta.isSuccessful) throw HttpException(respuesta)
         val datos = requireNotNull(respuesta.body())
         val movimientos = requireNotNull(datos.items).map { fila ->
@@ -39,7 +46,12 @@ internal class HistorialRepository(private val apiService: ApiService) {
             validarUuid(movimiento.id)
             LocalDate.parse(movimiento.occurredOn)
             validarCuenta(movimiento.account)
-            require(movimiento.type == "INCOME" || movimiento.type == "EXPENSE")
+            if (filtros.tipo == "TRANSFER") {
+                require(movimiento.type == "TRANSFER")
+                validarCuenta(requireNotNull(movimiento.toAccount))
+            } else {
+                require(movimiento.type == "INCOME" || movimiento.type == "EXPENSE")
+            }
             require(movimiento.status == "CONFIRMED" || movimiento.status == "CANCELLED")
             require(movimiento.amount.signum() > 0 && movimiento.amount.scale() <= 2)
             movimiento

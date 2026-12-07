@@ -1,6 +1,7 @@
 from datetime import date, datetime, timezone
 from decimal import Decimal
 from hashlib import sha256
+from json import dumps
 from typing import Literal
 from zoneinfo import ZoneInfo
 from uuid import UUID
@@ -228,7 +229,7 @@ class HistoryAccount(BaseModel):
 
 class HistoryMovement(BaseModel):
     id: UUID
-    type: Literal["INCOME", "EXPENSE"]
+    type: Literal["INCOME", "EXPENSE", "TRANSFER"]
     occurred_on: date
     amount: Decimal
     account: HistoryAccount
@@ -236,6 +237,7 @@ class HistoryMovement(BaseModel):
     description: str | None
     status: Literal["CONFIRMED", "CANCELLED"]
     can_manage: bool
+    to_account: HistoryAccount | None = None
 
 
 class HistoryCursor(BaseModel):
@@ -247,6 +249,15 @@ class HistoryResponse(BaseModel):
     items: list[HistoryMovement]
     next_cursor: HistoryCursor | None
     accounts: list[HistoryAccount] | None
+
+
+def history_accounts(connection, user_id: UUID) -> list[HistoryAccount]:
+    rows = connection.execute(text("""
+        SELECT id, name, currency FROM qori.accounts
+        WHERE user_id = :user_id
+        ORDER BY name, currency, id
+    """), {"user_id": user_id}).mappings()
+    return [HistoryAccount(**row) for row in rows]
 
 
 @router.get("/movimientos", response_model=HistoryResponse)
@@ -299,15 +310,7 @@ def list_movements(
                 LIMIT :cantidad
             """), parametros).mappings().all()
 
-            cuentas = None
-            if incluir_cuentas:
-                opciones = connection.execute(text("""
-                    SELECT id, name, currency
-                    FROM qori.accounts
-                    WHERE user_id = :user_id
-                    ORDER BY name, currency, id
-                """), {"user_id": user_id}).mappings()
-                cuentas = [HistoryAccount(**row) for row in opciones]
+            cuentas = history_accounts(connection, user_id) if incluir_cuentas else None
     except SQLAlchemyError as error:
         raise HTTPException(503, "No se pudo consultar el historial. Intenta nuevamente.") from error
 
@@ -502,3 +505,159 @@ def cancel_movement(movement_id: UUID, user_id: UUID = Depends(require_user_id))
             """), identity)
     except SQLAlchemyError as error:
         raise HTTPException(503, "No se pudo anular el movimiento. Intenta nuevamente.") from error
+
+
+
+class CreateTransferRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    from_account_id: UUID
+    to_account_id: UUID
+    amount: Decimal = Field(gt=0, max_digits=19, decimal_places=2)
+    description: str | None = Field(None, max_length=250)
+    request_id: UUID
+
+
+class TransferConfirmation(BaseModel):
+    resultado: Literal["REGISTRADO", "INDETERMINADO"]
+    id: UUID | None = None
+    estado: Literal["PENDING", "CONFIRMED", "CANCELLED"] | None = None
+
+
+def transfer_rejected(status: int, message: str) -> HTTPException:
+    return HTTPException(status, {"code": "TRANSFERENCIA_RECHAZADA", "mensaje": message})
+
+
+@router.post("/movimientos/transferencias", status_code=201, response_model=IncomeResponse)
+def create_transfer(transfer: CreateTransferRequest, user_id: UUID = Depends(require_user_id)):
+    origen, destino = transfer.from_account_id, transfer.to_account_id
+    description = (transfer.description or "").strip() or None
+    payload = dumps([str(origen), str(destino), f"{transfer.amount:.2f}", description])
+    params = {
+        "user_id": user_id, "key": str(transfer.request_id), "hash": sha256(payload.encode()).hexdigest(),
+        "origin": origen, "target": destino, "amount": transfer.amount, "description": description,
+    }
+    try:
+        with engine.begin() as connection:
+            connection.execute(text("SET TRANSACTION ISOLATION LEVEL READ COMMITTED"))
+            connection.execute(text("""
+                SELECT pg_advisory_xact_lock(hashtextextended(CAST(:lock_key AS text), 0))
+            """), {"lock_key": f"transferencia:{user_id}:{transfer.request_id}"})
+            existente = connection.execute(text("""
+                SELECT id, request_hash FROM qori.internal_transfers
+                WHERE user_id = :user_id AND idempotency_key = :key
+            """), params).mappings().one_or_none()
+            if existente is not None:
+                if existente["request_hash"] != params["hash"]:
+                    raise HTTPException(409, "El request_id ya se usó con otros datos de transferencia.")
+                return IncomeResponse(id=existente["id"])
+
+            if origen == destino:
+                raise transfer_rejected(422, "El origen y el destino deben ser cuentas diferentes.")
+
+            cuentas = connection.execute(text("""
+                SELECT id, currency, opening_on FROM qori.accounts
+                WHERE user_id = :user_id AND status = 'ACTIVE' AND id IN (:origin, :target)
+                ORDER BY id
+                FOR UPDATE
+            """), params).mappings().all()
+            if len(cuentas) != 2:
+                raise transfer_rejected(404, "Una de las cuentas activas no está disponible.")
+            if cuentas[0]["currency"] != cuentas[1]["currency"]:
+                raise transfer_rejected(422, "Las cuentas deben tener la misma moneda.")
+
+            hoy = datetime.now(ZoneInfo("America/Lima")).date()
+            if any(cuenta["opening_on"] > hoy for cuenta in cuentas):
+                raise transfer_rejected(422, "La transferencia no puede ser anterior a la apertura de las cuentas.")
+            saldo = connection.execute(text(AVAILABLE_BALANCE_SQL), {
+                "account_id": origen, "user_id": user_id,
+            }).scalar_one()
+            if saldo < transfer.amount:
+                raise transfer_rejected(422, "El importe supera el saldo disponible de la cuenta de origen.")
+
+            transfer_id = connection.execute(text("""
+                INSERT INTO qori.internal_transfers
+                    (user_id, from_account_id, to_account_id, amount, description, occurred_on,
+                     status, confirmed_at, idempotency_key, request_hash)
+                VALUES (:user_id, :origin, :target, :amount, :description, :occurred_on,
+                        'CONFIRMED', CURRENT_TIMESTAMP, :key, :hash)
+                RETURNING id
+            """), {**params, "occurred_on": hoy}).scalar_one()
+            return IncomeResponse(id=transfer_id)
+    except SQLAlchemyError as error:
+        raise HTTPException(503, "No se pudo confirmar la transferencia.") from error
+
+
+@router.get("/movimientos/transferencias/confirmaciones/{request_id}", response_model=TransferConfirmation)
+def get_transfer_confirmation(request_id: UUID, user_id: UUID = Depends(require_user_id)):
+    try:
+        with engine.connect() as connection:
+            fila = connection.execute(text("""
+                SELECT id, status FROM qori.internal_transfers
+                WHERE user_id = :user_id AND idempotency_key = :key
+            """), {"user_id": user_id, "key": str(request_id)}).mappings().one_or_none()
+    except SQLAlchemyError as error:
+        raise HTTPException(503, "No se pudo consultar la transferencia.") from error
+    if fila is None:
+        return TransferConfirmation(resultado="INDETERMINADO")
+    return TransferConfirmation(resultado="REGISTRADO", id=fila["id"], estado=fila["status"])
+
+
+@router.get("/movimientos/transferencias", response_model=HistoryResponse)
+def list_transfers(
+    user_id: UUID = Depends(require_user_id),
+    cuenta_id: UUID | None = None,
+    desde: date | None = None,
+    hasta: date | None = None,
+    antes_fecha: date | None = None,
+    antes_id: UUID | None = None,
+    limite: int = Query(default=20, ge=1, le=100),
+    incluir_cuentas: bool = False,
+):
+    if desde is not None and hasta is not None and desde > hasta:
+        raise HTTPException(422, "La fecha inicial debe ser anterior o igual a la fecha final.")
+    if (antes_fecha is None) != (antes_id is None):
+        raise HTTPException(422, "La página requiere la fecha y el identificador de la última transferencia.")
+
+    filtros = ["t.user_id = :user_id", "t.status IN ('CONFIRMED', 'CANCELLED')"]
+    parametros = {"user_id": user_id, "cantidad": limite + 1}
+    for nombre, valor, condicion in (
+        ("cuenta_id", cuenta_id, "(t.from_account_id = :cuenta_id OR t.to_account_id = :cuenta_id)"),
+        ("desde", desde, "t.occurred_on >= :desde"),
+        ("hasta", hasta, "t.occurred_on <= :hasta"),
+    ):
+        if valor is not None:
+            filtros.append(condicion)
+            parametros[nombre] = valor
+    if antes_fecha is not None:
+        filtros.append("(t.occurred_on, t.id) < (:antes_fecha, :antes_id)")
+        parametros.update(antes_fecha=antes_fecha, antes_id=antes_id)
+
+    condiciones = " AND ".join(filtros)
+    try:
+        with engine.connect() as connection:
+            rows = connection.execute(text(f"""
+                SELECT t.id, t.amount, t.occurred_on, t.description, t.status,
+                       a.id AS origin_id, a.name AS origin_name, a.currency AS origin_currency,
+                       b.id AS target_id, b.name AS target_name, b.currency AS target_currency
+                FROM qori.internal_transfers t
+                JOIN qori.accounts a ON a.id = t.from_account_id AND a.user_id = t.user_id
+                JOIN qori.accounts b ON b.id = t.to_account_id AND b.user_id = t.user_id
+                WHERE {condiciones}
+                ORDER BY t.occurred_on DESC, t.id DESC LIMIT :cantidad
+            """), parametros).mappings().all()
+            cuentas = history_accounts(connection, user_id) if incluir_cuentas else None
+    except SQLAlchemyError as error:
+        raise HTTPException(503, "No se pudo consultar el historial de transferencias.") from error
+
+    items = [
+        HistoryMovement(
+            id=r["id"], type="TRANSFER", occurred_on=r["occurred_on"], amount=r["amount"],
+            account=HistoryAccount(id=r["origin_id"], name=r["origin_name"], currency=r["origin_currency"]),
+            to_account=HistoryAccount(id=r["target_id"], name=r["target_name"], currency=r["target_currency"]),
+            category=None, description=r["description"], status=r["status"], can_manage=False,
+        )
+        for r in rows[:limite]
+    ]
+    siguiente = HistoryCursor(occurred_on=items[-1].occurred_on, id=items[-1].id) if len(rows) > limite else None
+    return HistoryResponse(items=items, next_cursor=siguiente, accounts=cuentas)

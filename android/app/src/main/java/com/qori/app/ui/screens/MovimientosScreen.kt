@@ -42,13 +42,16 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 private val formatoFecha = DateTimeFormatter.ofPattern("dd/MM/uuuu")
-private val tiposHistorial = listOf(null to "Todos", "INCOME" to "Ingresos", "EXPENSE" to "Gastos")
+private val tiposHistorial = listOf(
+    null to "Ingresos y gastos", "INCOME" to "Ingresos", "EXPENSE" to "Gastos", "TRANSFER" to "Transferencias"
+)
 
 @Composable
 internal fun MovimientosScreen(
     token: String,
     onIngreso: () -> Unit,
     onGasto: () -> Unit,
+    onTransferir: () -> Unit,
     historialViewModel: HistorialViewModel,
     onEditar: (String) -> Unit
 ) {
@@ -100,6 +103,7 @@ internal fun MovimientosScreen(
                 Text("Movimientos", style = MaterialTheme.typography.headlineSmall)
                 Button(onClick = onIngreso, enabled = !anulando) { Text("Registrar ingreso") }
                 Button(onClick = onGasto, enabled = !anulando) { Text("Registrar gasto") }
+                Button(onClick = onTransferir, enabled = !anulando) { Text("Transferir entre cuentas") }
             }
         }
         item {
@@ -214,8 +218,16 @@ private fun FilaMovimiento(
     onEditar: () -> Unit,
     onAnular: () -> Unit
 ) {
-    val tipo = if (movimiento.type == "INCOME") "Ingreso" else "Gasto"
-    val signo = if (movimiento.type == "INCOME") "+" else "−"
+    val tipo = when (movimiento.type) {
+        "INCOME" -> "Ingreso"
+        "EXPENSE" -> "Gasto"
+        else -> "Transferencia"
+    }
+    val signo = when (movimiento.type) {
+        "INCOME" -> "+"
+        "EXPENSE" -> "−"
+        else -> ""
+    }
     val formatoImporte = remember {
         NumberFormat.getNumberInstance(Locale.forLanguageTag("es-PE")).apply {
             minimumFractionDigits = 2
@@ -230,7 +242,9 @@ private fun FilaMovimiento(
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Text("$tipo · $signo$importe ${movimiento.account.currency}", style = MaterialTheme.typography.titleMedium)
-            Text("$fecha · ${movimiento.account.name}")
+            val destino = movimiento.toAccount
+            if (destino == null) Text("$fecha · ${movimiento.account.name}")
+            else Text("$fecha · ${movimiento.account.name} → ${destino.name}")
             movimiento.category?.takeIf { it.isNotBlank() }?.let { Text(it) }
             movimiento.description?.takeIf { it.isNotBlank() }?.let { Text(it) }
             if (movimiento.esAnulado) {

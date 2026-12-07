@@ -22,10 +22,11 @@ data class MovimientoHistorial(
     val category: String?,
     val description: String?,
     val status: String,
-    @SerializedName("can_manage") val canManage: Boolean
+    @SerializedName("can_manage") val canManage: Boolean,
+    @SerializedName("to_account") val toAccount: CuentaHistorial? = null
 ) {
     val esAnulado: Boolean get() = status == "CANCELLED"
-    val permiteCambios: Boolean get() = status == "CONFIRMED" && canManage
+    val permiteCambios: Boolean get() = status == "CONFIRMED" && canManage && type != "TRANSFER"
 }
 
 data class CursorHistorial(@SerializedName("occurred_on") val occurredOn: String, val id: String)

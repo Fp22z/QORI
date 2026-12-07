@@ -29,6 +29,8 @@ import com.qori.app.data.model.ResetPasswordRequest
 import com.qori.app.data.model.UpdateAccountRequest
 import com.qori.app.data.model.UpdateProfileRequest
 import com.qori.app.data.model.UsuarioResponse
+import com.qori.app.data.model.TransferConfirmation
+import com.qori.app.data.model.TransferRequest
 import retrofit2.Call
 import retrofit2.http.Body
 import retrofit2.http.GET
@@ -112,6 +114,29 @@ interface ApiService {
         @Header("Authorization") token: String,
         @Query("tipo") tipo: String?,
         @Query("cuenta_id") cuentaId: String?,
+        @Query("desde") desde: String?,
+        @Query("hasta") hasta: String?,
+        @Query("antes_fecha") antesFecha: String?,
+        @Query("antes_id") antesId: String?,
+        @Query("incluir_cuentas") incluirCuentas: Boolean
+    ): Response<HistorialResponse>
+
+    @POST("movimientos/transferencias")
+    suspend fun createTransfer(
+        @Header("Authorization") token: String,
+        @Body transferencia: TransferRequest
+    ): Response<IncomeResponse>
+
+    @GET("movimientos/transferencias/confirmaciones/{request_id}")
+    suspend fun getTransferConfirmation(
+        @Header("Authorization") token: String,
+        @Path("request_id") id: String
+    ): Response<TransferConfirmation>
+
+    @GET("movimientos/transferencias")
+    suspend fun listTransfers(
+        @Header("Authorization") token: String,
+        @Query("cuenta_id") cuenta: String?,
         @Query("desde") desde: String?,
         @Query("hasta") hasta: String?,
         @Query("antes_fecha") antesFecha: String?,
