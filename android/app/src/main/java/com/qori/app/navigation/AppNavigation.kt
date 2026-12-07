@@ -31,6 +31,7 @@ import com.qori.app.repository.CreateAccountRepository
 import com.qori.app.repository.ExpenseRepository
 import com.qori.app.repository.HistorialRepository
 import com.qori.app.repository.IncomeRepository
+import com.qori.app.repository.PresupuestosRepository
 import com.qori.app.repository.IndicadoresRepository
 import com.qori.app.repository.MovementCorrectionRepository
 import com.qori.app.repository.TransferRepository
@@ -44,6 +45,9 @@ import com.qori.app.ui.screens.EditAccountScreen
 import com.qori.app.ui.screens.EditMovementScreen
 import com.qori.app.ui.screens.ExpenseScreen
 import com.qori.app.ui.screens.HomeScreen
+import com.qori.app.ui.screens.PlanificarScreen
+import com.qori.app.ui.screens.PresupuestosScreen
+import com.qori.app.ui.screens.CrearPresupuestoScreen
 import com.qori.app.ui.screens.IndicadoresDashboard
 import com.qori.app.ui.screens.IncomeScreen
 import com.qori.app.ui.screens.LoginScreen
@@ -64,6 +68,7 @@ import com.qori.app.viewmodel.EditAccountViewModel
 import com.qori.app.viewmodel.ExpenseViewModel
 import com.qori.app.viewmodel.HistorialViewModel
 import com.qori.app.viewmodel.IncomeViewModel
+import com.qori.app.viewmodel.PresupuestosViewModel
 import com.qori.app.viewmodel.MovementCorrectionViewModel
 import com.qori.app.viewmodel.TransferViewModel
 import com.qori.app.viewmodel.ProfileViewModel
@@ -400,10 +405,36 @@ private fun PantallasPrivadas(
                             }
                         }
 
-                        Pantalla.PLANIFICAR -> SeccionPendienteScreen(
-                            titulo = "Planificar",
-                            descripcion = "Los presupuestos, metas y calendario estarán disponibles más adelante."
+                        Pantalla.PLANIFICAR -> PlanificarScreen(
+                            onPresupuestos = { navegar(Pantalla.PRESUPUESTOS) }
                         )
+
+                        Pantalla.PRESUPUESTOS -> {
+                            val modelo: PresupuestosViewModel = viewModel {
+                                PresupuestosViewModel(PresupuestosRepository(apiPrivada))
+                            }
+                            PresupuestosScreen(
+                                token = token, modelo = modelo,
+                                onBack = { navegar(Pantalla.PLANIFICAR) },
+                                onCrear = { navegar(Pantalla.CREAR_PRESUPUESTO) }
+                            )
+                        }
+
+                        Pantalla.CREAR_PRESUPUESTO -> {
+                            val modelo: PresupuestosViewModel = viewModel {
+                                PresupuestosViewModel(PresupuestosRepository(apiPrivada))
+                            }
+                            CrearPresupuestoScreen(
+                                token = token, modelo = modelo,
+                                onBack = { navegar(Pantalla.PRESUPUESTOS) },
+                                onGuardado = {
+                                    if (authViewModel.sesionVigente(generacion)) {
+                                        navegar(Pantalla.PRESUPUESTOS)
+                                        Toast.makeText(contexto, "Presupuesto creado", Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                            )
+                        }
 
                         Pantalla.GRUPOS -> SeccionPendienteScreen(
                             titulo = "Grupos",

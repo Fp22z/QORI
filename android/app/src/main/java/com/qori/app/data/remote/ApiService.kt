@@ -32,6 +32,8 @@ import com.qori.app.data.model.UsuarioResponse
 import com.qori.app.data.model.TransferConfirmation
 import com.qori.app.data.model.TransferRequest
 import com.qori.app.data.model.IndicadoresResponse
+import com.qori.app.data.model.CrearPresupuestoRequest
+import com.qori.app.data.model.PresupuestoResponse
 import retrofit2.Call
 import retrofit2.http.Body
 import retrofit2.http.GET
@@ -170,6 +172,15 @@ interface ApiService {
         @Header("Authorization") token: String,
         @Path("movement_id") id: String
     ): Response<Unit>
+
+    @GET("presupuestos")
+    suspend fun listBudgets(@Header("Authorization") token: String): Response<List<PresupuestoResponse>>
+
+    @POST("presupuestos")
+    suspend fun createBudget(
+        @Header("Authorization") token: String,
+        @Body presupuesto: CrearPresupuestoRequest
+    ): Response<PresupuestoResponse>
 
     @GET("indicadores")
     suspend fun listIndicators(

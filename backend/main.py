@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 from database import probar_conexion
-from routers import auth, categorias, cuentas, movimientos, perfil, recuperacion, saldos
+from routers import auth, categorias, cuentas, movimientos, perfil, presupuestos, recuperacion, saldos
 
 app = FastAPI()
 
@@ -12,6 +12,7 @@ app.include_router(movimientos.router)
 app.include_router(saldos.router)        # HU10
 app.include_router(recuperacion.router)  # HU11
 app.include_router(perfil.router)        # HU12
+app.include_router(presupuestos.router)
 
 
 # Página de bienvenida
