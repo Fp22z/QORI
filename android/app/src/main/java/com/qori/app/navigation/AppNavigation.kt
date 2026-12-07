@@ -31,6 +31,7 @@ import com.qori.app.repository.CreateAccountRepository
 import com.qori.app.repository.ExpenseRepository
 import com.qori.app.repository.HistorialRepository
 import com.qori.app.repository.IncomeRepository
+import com.qori.app.repository.IndicadoresRepository
 import com.qori.app.repository.MovementCorrectionRepository
 import com.qori.app.repository.TransferRepository
 import com.qori.app.repository.TransferenciaPendiente
@@ -43,6 +44,7 @@ import com.qori.app.ui.screens.EditAccountScreen
 import com.qori.app.ui.screens.EditMovementScreen
 import com.qori.app.ui.screens.ExpenseScreen
 import com.qori.app.ui.screens.HomeScreen
+import com.qori.app.ui.screens.IndicadoresDashboard
 import com.qori.app.ui.screens.IncomeScreen
 import com.qori.app.ui.screens.LoginScreen
 import com.qori.app.ui.screens.MovimientosScreen
@@ -57,6 +59,7 @@ import com.qori.app.viewmodel.BalancesViewModel
 import com.qori.app.viewmodel.CategoriesViewModel
 import com.qori.app.viewmodel.ConfirmacionAnteriorViewModel
 import com.qori.app.viewmodel.CreateAccountViewModel
+import com.qori.app.viewmodel.DashboardViewModel
 import com.qori.app.viewmodel.EditAccountViewModel
 import com.qori.app.viewmodel.ExpenseViewModel
 import com.qori.app.viewmodel.HistorialViewModel
@@ -418,7 +421,13 @@ private fun PantallasPrivadas(
                             onOpenProfile = { navegar(Pantalla.PERFIL) },
                             onOpenExpense = { navegar(Pantalla.GASTOS) },
                             onOpenBalances = { navegar(Pantalla.SALDOS) },
-                            accionesHabilitadas = !authViewModel.operacionEnCurso
+                            accionesHabilitadas = !authViewModel.operacionEnCurso,
+                            indicadores = {
+                                val dashboard: DashboardViewModel = viewModel {
+                                    DashboardViewModel(IndicadoresRepository(apiPrivada))
+                                }
+                                IndicadoresDashboard(token, dashboard)
+                            }
                         )
                     }
                 }

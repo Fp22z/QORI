@@ -31,6 +31,7 @@ import com.qori.app.data.model.UpdateProfileRequest
 import com.qori.app.data.model.UsuarioResponse
 import com.qori.app.data.model.TransferConfirmation
 import com.qori.app.data.model.TransferRequest
+import com.qori.app.data.model.IndicadoresResponse
 import retrofit2.Call
 import retrofit2.http.Body
 import retrofit2.http.GET
@@ -169,6 +170,13 @@ interface ApiService {
         @Header("Authorization") token: String,
         @Path("movement_id") id: String
     ): Response<Unit>
+
+    @GET("indicadores")
+    suspend fun listIndicators(
+        @Header("Authorization") token: String,
+        @Query("desde") desde: String,
+        @Query("hasta") hasta: String
+    ): Response<IndicadoresResponse>
 
     @GET("saldos")
     suspend fun listBalances(@Header("Authorization") token: String): Response<BalancesResponse>

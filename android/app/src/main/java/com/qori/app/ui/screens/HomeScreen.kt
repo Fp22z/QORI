@@ -21,7 +21,8 @@ fun HomeScreen(
     onOpenProfile: () -> Unit = {},   // HU12
     onOpenExpense: () -> Unit = {},   // HU09
     onOpenBalances: () -> Unit = {},  // HU10
-    accionesHabilitadas: Boolean = true
+    accionesHabilitadas: Boolean = true,
+    indicadores: @Composable () -> Unit = {}
 ) {
     var mostrarMenu by remember { mutableStateOf(false) }
 
@@ -111,5 +112,6 @@ fun HomeScreen(
         Button(onClick = onOpenExpense, enabled = accionesHabilitadas) { Text("Registrar gasto") }
         Spacer(modifier = Modifier.height(8.dp))
         OutlinedButton(onClick = onOpenBalances, enabled = accionesHabilitadas) { Text("Ver saldos") }
+        indicadores()
     }
 }

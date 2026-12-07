@@ -4,7 +4,9 @@
 # Saldo disponible (IND08) = saldo registrado - montos reservados en metas.
 # Los totales se calculan por moneda: nunca se suman soles con dólares.
 
+from datetime import date
 from decimal import Decimal
+from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -101,3 +103,49 @@ def account_balance(account_id: UUID, user_id: UUID = Depends(require_user_id)):
     if row is None:
         raise HTTPException(404, "Cuenta no encontrada.")
     return to_balance(row)
+
+
+
+class PeriodCurrencyIndicators(BaseModel):
+    moneda: Literal["PEN", "USD"]
+    ingresos: Decimal
+    gastos: Decimal
+    balance: Decimal
+    movimientos: int
+
+
+class PeriodIndicatorsResponse(BaseModel):
+    desde: date
+    hasta: date
+    indicadores: list[PeriodCurrencyIndicators]
+
+
+@router.get("/indicadores", response_model=PeriodIndicatorsResponse)
+def period_indicators(desde: date, hasta: date, user_id: UUID = Depends(require_user_id)):
+    if desde > hasta:
+        raise HTTPException(422, "La fecha inicial debe ser anterior o igual a la fecha final.")
+
+    try:
+        with engine.connect() as connection:
+            filas = connection.execute(text("""
+                WITH por_moneda AS (
+                    SELECT a.currency AS moneda,
+                           COALESCE(SUM(CASE WHEN t.type = 'INCOME' THEN t.amount END), 0) AS ingresos,
+                           COALESCE(SUM(CASE WHEN t.type = 'EXPENSE' THEN t.amount END), 0) AS gastos,
+                           COUNT(t.id) AS movimientos
+                    FROM qori.accounts a
+                    LEFT JOIN qori.transactions t
+                        ON t.account_id = a.id AND t.user_id = a.user_id
+                       AND t.status = 'CONFIRMED' AND t.occurred_on BETWEEN :desde AND :hasta
+                    WHERE a.user_id = :user_id
+                    GROUP BY a.currency
+                )
+                SELECT moneda, ingresos, gastos, ingresos - gastos AS balance, movimientos
+                FROM por_moneda
+                ORDER BY moneda
+            """), {"user_id": user_id, "desde": desde, "hasta": hasta}).mappings().all()
+            return PeriodIndicatorsResponse(
+                desde=desde, hasta=hasta, indicadores=[PeriodCurrencyIndicators(**fila) for fila in filas],
+            )
+    except SQLAlchemyError as error:
+        raise HTTPException(503, "No se pudieron consultar los indicadores. Intenta nuevamente.") from error
