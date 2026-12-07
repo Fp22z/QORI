@@ -143,18 +143,18 @@ private fun PantallasPrivadas(
         }
         val propietario = rememberViewModelStoreOwner(savedStateRegistryOwner = null)
         CompositionLocalProvider(LocalViewModelStoreOwner provides propietario) {
+            val pendientesIngresos = remember {
+                ConfirmacionesPendientes(contexto.noBackupFilesDir, usuarioId, ConfirmacionesPendientes.Tipo.INGRESO)
+            }
+            val pendientesGastos = remember {
+                ConfirmacionesPendientes(contexto.noBackupFilesDir, usuarioId, ConfirmacionesPendientes.Tipo.GASTO)
+            }
             val accountsViewModel: AccountsViewModel = viewModel {
-                val ingresos = ConfirmacionesPendientes(
-                    contexto.noBackupFilesDir, usuarioId, ConfirmacionesPendientes.Tipo.INGRESO
-                )
-                val gastos = ConfirmacionesPendientes(
-                    contexto.noBackupFilesDir, usuarioId, ConfirmacionesPendientes.Tipo.GASTO
-                )
                 AccountsViewModel(AccountsRepository(apiPrivada), tieneConfirmacionPendiente = { cuentaId ->
                     ingresosAnteriores.tienePendienteDeCuenta(cuentaId) ||
                         gastosAnteriores.tienePendienteDeCuenta(cuentaId) ||
-                        ingresos.leer()?.accountId.equals(cuentaId, ignoreCase = true) ||
-                        gastos.leer()?.accountId.equals(cuentaId, ignoreCase = true)
+                        pendientesIngresos.leer()?.accountId.equals(cuentaId, ignoreCase = true) ||
+                        pendientesGastos.leer()?.accountId.equals(cuentaId, ignoreCase = true)
                 })
             }
 
@@ -220,7 +220,12 @@ private fun PantallasPrivadas(
                             token = token,
                             onBack = { navegar(Pantalla.CUENTAS) },
                             categoriesViewModel = viewModel {
-                                CategoriesViewModel(CategoriesRepository(apiPrivada))
+                                CategoriesViewModel(CategoriesRepository(apiPrivada), tienePendiente = { id ->
+                                    ingresosAnteriores.tienePendienteDeCategoria(id) ||
+                                        gastosAnteriores.tienePendienteDeCategoria(id) ||
+                                        pendientesIngresos.leer()?.categoryId.equals(id, ignoreCase = true) ||
+                                        pendientesGastos.leer()?.categoryId.equals(id, ignoreCase = true)
+                                })
                             }
                         )
 

@@ -23,6 +23,9 @@ class ConfirmacionAnteriorViewModel(
     fun tienePendienteDeCuenta(cuentaId: String): Boolean =
         estado.get<Boolean>(pendiente) == true && estado.get<String>(cuenta).equals(cuentaId, ignoreCase = true)
 
+    fun tienePendienteDeCategoria(categoriaId: String): Boolean =
+        estado.get<Boolean>(pendiente) == true && estado.get<String>(categoria).equals(categoriaId, ignoreCase = true)
+
     suspend fun recuperar(
         cuentasDelUsuario: List<AccountResponse>,
         confirmaciones: ConfirmacionesPendientes

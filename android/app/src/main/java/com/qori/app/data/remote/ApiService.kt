@@ -5,6 +5,7 @@ import com.qori.app.data.model.AccountEditResponse
 import com.qori.app.data.model.AccountResponse
 import com.qori.app.data.model.BalancesResponse
 import com.qori.app.data.model.CategoryResponse
+import com.qori.app.data.model.CreateCategoryRequest
 import com.qori.app.data.model.ConfirmacionResponse
 import com.qori.app.data.model.CreateAccountRequest
 import com.qori.app.data.model.CreateAccountResponse
@@ -15,6 +16,8 @@ import com.qori.app.data.model.HistorialResponse
 import com.qori.app.data.model.IncomeResponse
 import com.qori.app.data.model.LoginRequest
 import com.qori.app.data.model.LoginResponse
+import com.qori.app.data.model.ManagedCategory
+import com.qori.app.data.model.RenameCategoryRequest
 import com.qori.app.data.model.ProfileResponse
 import com.qori.app.data.model.RecoveryRequest
 import com.qori.app.data.model.RecoveryResponse
@@ -63,6 +66,31 @@ interface ApiService {
         @Header("Authorization") token: String,
         @Query("tipo") type: String
     ): Response<List<CategoryResponse>>
+
+    @GET("categorias/administracion")
+    suspend fun listManagedCategories(
+        @Header("Authorization") token: String,
+        @Query("tipo") tipo: String
+    ): Response<List<ManagedCategory>>
+
+    @POST("categorias")
+    suspend fun createCategory(
+        @Header("Authorization") token: String,
+        @Body category: CreateCategoryRequest
+    ): Response<ManagedCategory>
+
+    @PATCH("categorias/{category_id}")
+    suspend fun renameCategory(
+        @Header("Authorization") token: String,
+        @Path("category_id") categoryId: String,
+        @Body category: RenameCategoryRequest
+    ): Response<ManagedCategory>
+
+    @PATCH("categorias/{category_id}/desactivar")
+    suspend fun archiveCategory(
+        @Header("Authorization") token: String,
+        @Path("category_id") categoryId: String
+    ): Response<Unit>
 
     @POST("movimientos/ingresos")
     suspend fun createIncome(
