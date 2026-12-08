@@ -1,10 +1,17 @@
 package com.qori.app
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -13,9 +20,11 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.espresso.Espresso.pressBack
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.qori.app.data.model.PresupuestoResponse
 import com.qori.app.data.remote.ApiService
 import com.qori.app.repository.PresupuestosRepository
 import com.qori.app.ui.screens.CrearPresupuestoScreen
+import com.qori.app.ui.screens.PresupuestosScreen
 import com.qori.app.viewmodel.PresupuestosViewModel
 import com.qori.app.viewmodel.nombreMesPresupuesto
 import okhttp3.MediaType
@@ -29,8 +38,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
+import java.math.BigDecimal
 import java.time.YearMonth
 import java.time.ZoneId
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
 @RunWith(AndroidJUnit4::class)
@@ -41,6 +52,7 @@ class PresupuestosScreenTest {
     private val vuelven = AtomicInteger()
     private val guardados = AtomicInteger()
     private val posts = AtomicInteger()
+    private val patches = AtomicInteger()
 
     @Test
     fun seleccionaCuentaYCambiaMesEnElResumenAntesDeGuardar() {
@@ -79,29 +91,113 @@ class PresupuestosScreenTest {
         assertEquals(0, posts.get())
     }
 
+    @Test
+    fun editarMuestraDatosFijosYCancelarOAtrasNoGuardan() {
+        mostrar(presupuesto = PresupuestoResponse(
+            ID, CATEGORIA, "Alimentación", "2026-12-01", "USD",
+            BigDecimal("120.25"), "ACTIVE", CUENTA, "Dólares"
+        ))
+        compose.onNodeWithText("Editar presupuesto").assertExists()
+        compose.onNodeWithText("Categoría: Alimentación").assertExists()
+        compose.onNodeWithText("Ámbito: Cuenta: Dólares").assertExists()
+        compose.onNodeWithText("Mes: diciembre de 2026").assertExists()
+        compose.onNodeWithText("Moneda: USD").assertExists()
+        compose.onNodeWithContentDescription("Importe máximo").assertTextContains("120.25")
+        compose.onNodeWithContentDescription("Mes anterior").assertDoesNotExist()
+
+        compose.onNodeWithText("Cancelar").performScrollTo().performClick()
+        pressBack()
+        compose.waitUntil(5_000) { vuelven.get() == 2 }
+        assertEquals(0, posts.get())
+        assertEquals(0, patches.get())
+    }
+
+    @Test
+    fun pideConfirmacionYActualizaElListadoAlDesactivar() {
+        mostrar(listado = true)
+        esperarHabilitado("Desactivar")
+        compose.onNodeWithText("Desactivar").performScrollTo().performClick()
+        compose.onNodeWithText("El presupuesto dejará de estar activo. Sus registros se conservarán.")
+            .assertExists()
+        compose.onNodeWithText("Cancelar").performClick()
+        assertEquals(0, patches.get())
+
+        compose.onNodeWithText("Desactivar").performScrollTo().performClick()
+        compose.onNode(hasText("Desactivar") and hasAnyAncestor(isDialog())).performClick()
+        esperarTexto("Todavía no tienes presupuestos.")
+        compose.onNodeWithText("Desactivado").assertDoesNotExist()
+        compose.onNodeWithText("Archivados").performClick()
+        esperarTexto("Desactivado")
+        compose.onNodeWithText("Presupuestos archivados").assertExists()
+        compose.onNodeWithText("Editar").assertDoesNotExist()
+        compose.onNodeWithText("Desactivar").assertDoesNotExist()
+        assertEquals(1, patches.get())
+    }
+
+    @Test
+    fun cancelarRestauracionYConfirmarMueveLaTarjetaDeArchivadosAActivos() {
+        mostrar(listado = true, inicialmenteArchivado = true)
+        esperarTexto("Todavía no tienes presupuestos.")
+        compose.onNodeWithText("Archivados").performClick()
+        esperarHabilitado("Restaurar")
+        compose.onNodeWithText("Restaurar").performClick()
+        compose.onNodeWithText("El presupuesto volverá a aparecer entre los activos.").assertExists()
+        compose.onNodeWithText("Cancelar").performClick()
+        assertEquals(0, patches.get())
+        compose.onNodeWithText("Desactivado").assertExists()
+
+        compose.onNodeWithText("Restaurar").performClick()
+        compose.onNode(hasText("Restaurar") and hasAnyAncestor(isDialog())).performClick()
+        esperarTexto("Todavía no tienes presupuestos archivados")
+        compose.onNodeWithText("Atrás").performClick()
+        esperarHabilitado("Editar")
+        compose.onNodeWithText("Restaurar").assertDoesNotExist()
+        assertEquals(1, patches.get())
+    }
+
+    private fun esperarTexto(texto: String) {
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText(texto)).fetchSemanticsNodes().isNotEmpty() }
+    }
+
     private fun esperarHabilitado(texto: String) {
         compose.waitUntil(5_000) {
             compose.onAllNodes(hasText(texto) and isEnabled()).fetchSemanticsNodes().isNotEmpty()
         }
     }
 
-    private fun mostrar() {
+    private fun mostrar(
+        presupuesto: PresupuestoResponse? = null,
+        listado: Boolean = false,
+        inicialmenteArchivado: Boolean = false
+    ) {
+        val inactivo = AtomicBoolean(inicialmenteArchivado)
         val cliente = OkHttpClient.Builder().addInterceptor { cadena ->
             val solicitud = cadena.request()
             val (codigo, cuerpo) = when (solicitud.url().encodedPath()) {
+                "/presupuestos/$ID/desactivar" -> {
+                    check(solicitud.method() == "PATCH")
+                    patches.incrementAndGet()
+                    inactivo.set(true)
+                    204 to ""
+                }
+                "/presupuestos/$ID/restaurar" -> {
+                    check(solicitud.method() == "PATCH")
+                    patches.incrementAndGet()
+                    inactivo.set(false)
+                    204 to ""
+                }
+                "/presupuestos" -> if (solicitud.method() == "GET") {
+                    val estado = if (inactivo.get()) "INACTIVE" else "ACTIVE"
+                    200 to """[{"id":"$ID","category_id":"$CATEGORIA","category_name":"Alimentación",
+                        "account_id":"$CUENTA","account_name":"Dólares","month_start":"2026-12-01",
+                        "currency":"USD","amount":"120.25","status":"$estado"}]"""
+                } else respuestaCreacion(solicitud)
                 "/categorias" -> 200 to """[{"id":"$CATEGORIA","name":"Alimentación"}]"""
                 "/cuentas" -> 200 to """[{"id":"$CUENTA","name":"Dólares","currency":"USD",
                     "opening_on":"2020-01-01","available_balance":"0.00","reserved_balance":"0.00"}]"""
                 else -> {
-                    posts.incrementAndGet()
-                    val contenido = okio.Buffer()
-                    checkNotNull(solicitud.body()).writeTo(contenido)
-                    val json = com.google.gson.JsonParser.parseString(contenido.readUtf8()).asJsonObject
-                    json.addProperty("id", "55f1df5d-3920-4148-aa18-068844d5552a")
-                    json.addProperty("category_name", "Alimentación")
-                    json.addProperty("account_name", "Dólares")
-                    json.addProperty("status", "ACTIVE")
-                    201 to json.toString()
+                    check(solicitud.method() != "PATCH")
+                    error("Ruta inesperada.")
                 }
             }
             Response.Builder().request(solicitud).protocol(Protocol.HTTP_1_1)
@@ -113,13 +209,35 @@ class PresupuestosScreenTest {
         val modelo = PresupuestosViewModel(PresupuestosRepository(api))
         compose.setContent {
             MaterialTheme {
-                CrearPresupuestoScreen("Bearer prueba", modelo, { vuelven.incrementAndGet() },
-                    { guardados.incrementAndGet() })
+                if (listado) {
+                    var archivados by remember { mutableStateOf(false) }
+                    PresupuestosScreen(
+                        token = "Bearer prueba", modelo = modelo, archivados = archivados,
+                        onBack = { archivados = false }, onArchivados = { archivados = true }
+                    )
+                } else {
+                    CrearPresupuestoScreen("Bearer prueba", modelo, { vuelven.incrementAndGet() },
+                        { guardados.incrementAndGet() }, presupuesto)
+                }
             }
         }
     }
 
+    private fun respuestaCreacion(solicitud: okhttp3.Request): Pair<Int, String> {
+        check(solicitud.method() == "POST")
+        posts.incrementAndGet()
+        val contenido = okio.Buffer()
+        checkNotNull(solicitud.body()).writeTo(contenido)
+        val json = com.google.gson.JsonParser.parseString(contenido.readUtf8()).asJsonObject
+        json.addProperty("id", ID)
+        json.addProperty("category_name", "Alimentación")
+        json.addProperty("account_name", "Dólares")
+        json.addProperty("status", "ACTIVE")
+        return 201 to json.toString()
+    }
+
     private companion object {
+        const val ID = "55f1df5d-3920-4148-aa18-068844d5552a"
         const val CATEGORIA = "3316869d-ee1e-4221-99d9-ca3f8f722f6a"
         const val CUENTA = "a0a0e4b8-a4d9-466b-83f4-fcabf57c766d"
     }

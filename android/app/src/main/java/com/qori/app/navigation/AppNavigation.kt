@@ -45,6 +45,7 @@ import com.qori.app.ui.screens.EditAccountScreen
 import com.qori.app.ui.screens.EditMovementScreen
 import com.qori.app.ui.screens.ExpenseScreen
 import com.qori.app.ui.screens.HomeScreen
+import com.qori.app.data.model.PresupuestoResponse
 import com.qori.app.ui.screens.PlanificarScreen
 import com.qori.app.ui.screens.PresupuestosScreen
 import com.qori.app.ui.screens.CrearPresupuestoScreen
@@ -151,6 +152,7 @@ private fun PantallasPrivadas(
 
     key(generacion) {
         val regresoMovimiento = remember { mutableStateOf(Pantalla.MOVIMIENTOS) }
+        val presupuestoParaEditar = remember { mutableStateOf<PresupuestoResponse?>(null) }
         val cuentaParaEditar = remember { mutableStateOf<String?>(null) }
         val movimientoParaEditar = remember { mutableStateOf<String?>(null) }
 
@@ -182,8 +184,14 @@ private fun PantallasPrivadas(
 
             val historialViewModel: HistorialViewModel = viewModel { HistorialViewModel(HistorialRepository(apiPrivada)) }
 
+            val presupuestosViewModel: PresupuestosViewModel = viewModel {
+                PresupuestosViewModel(PresupuestosRepository(apiPrivada))
+            }
+
             fun navegar(destino: Pantalla) {
-                if (!authViewModel.sesionVigente(generacion) || accountsViewModel.desactivando || historialViewModel.anulando) return
+                if (!authViewModel.sesionVigente(generacion) || accountsViewModel.desactivando ||
+                    historialViewModel.anulando || presupuestosViewModel.guardando
+                ) return
                 if (destino == Pantalla.INGRESOS || destino == Pantalla.GASTOS) {
                     if (!pantallaActual.value.esSeccionPrincipal) return
                     regresoMovimiento.value = pantallaActual.value
@@ -194,17 +202,23 @@ private fun PantallasPrivadas(
             val token = "Bearer ${usuario.access_token}"
 
             val pantalla = pantallaActual.value
+            val pestana = when {
+                pantalla.esSeccionPrincipal -> pantalla
+                pantalla == Pantalla.PRESUPUESTOS || pantalla == Pantalla.PRESUPUESTOS_ARCHIVADOS -> Pantalla.PLANIFICAR
+                else -> null
+            }
             Scaffold(
                 containerColor = Color.Transparent,
                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
                 bottomBar = {
-                    if (pantalla.esSeccionPrincipal) {
+                    if (pestana != null) {
                         BarraNavegacion(
-                            pantalla = pantalla,
+                            pantalla = pestana,
                             habilitada = !authViewModel.operacionEnCurso &&
-                                !accountsViewModel.desactivando && !historialViewModel.anulando,
+                                !accountsViewModel.desactivando && !historialViewModel.anulando &&
+                                !presupuestosViewModel.guardando,
                             onSeleccionar = { destino ->
-                                if (pantallaActual.value.esSeccionPrincipal && !authViewModel.operacionEnCurso) {
+                                if (pantallaActual.value == pantalla && !authViewModel.operacionEnCurso) {
                                     navegar(destino)
                                 }
                             }
@@ -410,30 +424,49 @@ private fun PantallasPrivadas(
                         )
 
                         Pantalla.PRESUPUESTOS -> {
-                            val modelo: PresupuestosViewModel = viewModel {
-                                PresupuestosViewModel(PresupuestosRepository(apiPrivada))
-                            }
                             PresupuestosScreen(
-                                token = token, modelo = modelo,
+                                token = token, modelo = presupuestosViewModel,
                                 onBack = { navegar(Pantalla.PLANIFICAR) },
-                                onCrear = { navegar(Pantalla.CREAR_PRESUPUESTO) }
-                            )
-                        }
-
-                        Pantalla.CREAR_PRESUPUESTO -> {
-                            val modelo: PresupuestosViewModel = viewModel {
-                                PresupuestosViewModel(PresupuestosRepository(apiPrivada))
-                            }
-                            CrearPresupuestoScreen(
-                                token = token, modelo = modelo,
-                                onBack = { navegar(Pantalla.PRESUPUESTOS) },
-                                onGuardado = {
-                                    if (authViewModel.sesionVigente(generacion)) {
-                                        navegar(Pantalla.PRESUPUESTOS)
-                                        Toast.makeText(contexto, "Presupuesto creado", Toast.LENGTH_SHORT).show()
+                                onCrear = { navegar(Pantalla.CREAR_PRESUPUESTO) },
+                                onArchivados = { navegar(Pantalla.PRESUPUESTOS_ARCHIVADOS) },
+                                onEditar = { presupuesto ->
+                                    if (pantallaActual.value == Pantalla.PRESUPUESTOS &&
+                                        authViewModel.sesionVigente(generacion)
+                                    ) {
+                                        presupuestoParaEditar.value = presupuesto
+                                        navegar(Pantalla.EDITAR_PRESUPUESTO)
                                     }
                                 }
                             )
+                        }
+
+                        Pantalla.PRESUPUESTOS_ARCHIVADOS -> PresupuestosScreen(
+                            token = token, modelo = presupuestosViewModel, archivados = true,
+                            onBack = { navegar(Pantalla.PRESUPUESTOS) }
+                        )
+
+                        Pantalla.CREAR_PRESUPUESTO, Pantalla.EDITAR_PRESUPUESTO -> {
+                            val edicion = pantalla == Pantalla.EDITAR_PRESUPUESTO
+                            val presupuesto = if (edicion) presupuestoParaEditar.value else null
+                            val volver = {
+                                presupuestoParaEditar.value = null
+                                navegar(Pantalla.PRESUPUESTOS)
+                            }
+                            if (edicion && presupuesto == null) {
+                                LaunchedEffect(Unit) { volver() }
+                            } else {
+                                CrearPresupuestoScreen(
+                                    token = token, modelo = presupuestosViewModel, presupuesto = presupuesto,
+                                    onBack = volver,
+                                    onGuardado = {
+                                        if (authViewModel.sesionVigente(generacion)) {
+                                            volver()
+                                            val mensaje = if (edicion) "Presupuesto actualizado" else "Presupuesto creado"
+                                            Toast.makeText(contexto, mensaje, Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
+                                )
+                            }
                         }
 
                         Pantalla.GRUPOS -> SeccionPendienteScreen(

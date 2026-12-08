@@ -33,6 +33,7 @@ import com.qori.app.data.model.TransferConfirmation
 import com.qori.app.data.model.TransferRequest
 import com.qori.app.data.model.IndicadoresResponse
 import com.qori.app.data.model.CrearPresupuestoRequest
+import com.qori.app.data.model.EditarPresupuestoRequest
 import com.qori.app.data.model.PresupuestoResponse
 import retrofit2.Call
 import retrofit2.http.Body
@@ -175,6 +176,25 @@ interface ApiService {
 
     @GET("presupuestos")
     suspend fun listBudgets(@Header("Authorization") token: String): Response<List<PresupuestoResponse>>
+
+    @PATCH("presupuestos/{budget_id}")
+    suspend fun editBudget(
+        @Header("Authorization") token: String,
+        @Path("budget_id") id: String,
+        @Body presupuesto: EditarPresupuestoRequest
+    ): Response<Unit>
+
+    @PATCH("presupuestos/{budget_id}/desactivar")
+    suspend fun deactivateBudget(
+        @Header("Authorization") token: String,
+        @Path("budget_id") id: String
+    ): Response<Unit>
+
+    @PATCH("presupuestos/{budget_id}/restaurar")
+    suspend fun restoreBudget(
+        @Header("Authorization") token: String,
+        @Path("budget_id") id: String
+    ): Response<Unit>
 
     @POST("presupuestos")
     suspend fun createBudget(

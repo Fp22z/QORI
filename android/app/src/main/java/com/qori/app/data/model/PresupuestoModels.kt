@@ -22,3 +22,8 @@ data class PresupuestoResponse(
     @SerializedName("account_id") val cuentaId: String? = null,
     @SerializedName("account_name") val cuenta: String? = null
 )
+
+data class EditarPresupuestoRequest(
+    @SerializedName("amount") val limite: String,
+    @SerializedName("previous_amount") val limiteAnterior: String
+)

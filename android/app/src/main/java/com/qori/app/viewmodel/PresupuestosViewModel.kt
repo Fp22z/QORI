@@ -8,18 +8,22 @@ import androidx.lifecycle.viewModelScope
 import com.qori.app.data.model.AccountResponse
 import com.qori.app.data.model.CategoryResponse
 import com.qori.app.data.model.CrearPresupuestoRequest
+import com.qori.app.data.model.EditarPresupuestoRequest
 import com.qori.app.data.model.PresupuestoResponse
 import com.qori.app.repository.PresupuestosRepository
+import com.qori.app.repository.mensajeLimitePresupuestario
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
 import java.io.IOException
+import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.LocalDate
 import java.time.YearMonth
@@ -33,6 +37,9 @@ internal class PresupuestosViewModel(
 ) : ViewModel(alcance) {
     var presupuestos by mutableStateOf<List<PresupuestoResponse>?>(null)
         private set
+    val presupuestosActivos get() = presupuestos?.filter { it.estado == "ACTIVE" }
+    val presupuestosArchivados get() = presupuestos?.filter { it.estado == "INACTIVE" }
+
     var categorias by mutableStateOf<List<CategoryResponse>?>(null)
         private set
     var cuentas by mutableStateOf<List<AccountResponse>?>(null)
@@ -46,6 +53,16 @@ internal class PresupuestosViewModel(
     var guardando by mutableStateOf(false)
         private set
     var guardado by mutableStateOf(false)
+        private set
+
+    var desactivado by mutableStateOf(false)
+        private set
+    var errorDesactivacion by mutableStateOf<String?>(null)
+        private set
+
+    var restaurado by mutableStateOf(false)
+        private set
+    var errorRestauracion by mutableStateOf<String?>(null)
         private set
 
     private var consulta: Job? = null
@@ -139,6 +156,8 @@ internal class PresupuestosViewModel(
         guardando = true
         viewModelScope.launch {
             try {
+                errorFormulario = revisarLimite(token, categoriaId, solicitud.inicioMes, moneda, cuentaId != null, limite)
+                if (errorFormulario != null) return@launch
                 val creado = repositorio.crear(token, solicitud)
                 validarPresupuesto(creado)
                 require(creado.categoriaId == categoriaId && creado.inicioMes == solicitud.inicioMes &&
@@ -157,8 +176,160 @@ internal class PresupuestosViewModel(
         }
     }
 
+    fun editar(token: String, presupuesto: PresupuestoResponse, importe: String) {
+        if (guardando || guardado || presupuesto.estado != "ACTIVE") return
+        val limite = importePresupuesto(importe)
+        errorFormulario = null
+        if (limite == null) {
+            errorFormulario = "Ingresa un límite positivo con hasta dos decimales."
+            return
+        }
+
+        guardando = true
+        val solicitud = EditarPresupuestoRequest(limite.toPlainString(), presupuesto.limite.toPlainString())
+        viewModelScope.launch {
+            try {
+                errorFormulario = revisarLimite(
+                    token, presupuesto.categoriaId, presupuesto.inicioMes, presupuesto.moneda,
+                    presupuesto.cuentaId != null, limite, presupuesto.id
+                )
+                if (errorFormulario != null) return@launch
+                repositorio.editar(token, presupuesto.id, solicitud)
+                ensureActive()
+                guardado = true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                ensureActive()
+                val http = e as? HttpException
+                errorFormulario = when (http?.code()) {
+                    404, 409 -> "El presupuesto cambió o ya no está activo. Vuelve al listado para consultarlo."
+                    422 -> mensajeLimitePresupuestario(http) ?: "Revisa el importe máximo."
+                    else -> mensaje(e, "No se pudo actualizar el presupuesto. Intenta nuevamente.")
+                }
+            } finally {
+                if (isActive) guardando = false
+            }
+        }
+    }
+
+    fun desactivar(token: String, presupuesto: PresupuestoResponse) {
+        if (guardando || desactivado || presupuesto.estado != "ACTIVE") return
+        guardando = true
+        errorDesactivacion = null
+        viewModelScope.launch {
+            try {
+                repositorio.desactivar(token, presupuesto.id)
+                ensureActive()
+                desactivado = true
+                cargar(token)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                ensureActive()
+                errorDesactivacion = if ((e as? HttpException)?.code() == 404) {
+                    "El presupuesto ya no está disponible."
+                } else mensaje(e, "No se pudo desactivar el presupuesto. Intenta nuevamente.")
+            } finally {
+                if (isActive) guardando = false
+            }
+        }
+    }
+
+    fun restaurar(token: String, presupuesto: PresupuestoResponse) {
+        if (guardando || restaurado || presupuesto.estado != "INACTIVE") return
+        guardando = true
+        errorRestauracion = null
+        viewModelScope.launch {
+            try {
+                repositorio.restaurar(token, presupuesto.id)
+                ensureActive()
+                restaurado = true
+                cargar(token)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                ensureActive()
+                val http = e as? HttpException
+                errorRestauracion = when (http?.code()) {
+                    404 -> "El presupuesto ya no está disponible."
+                    409 -> "Ya existe otro presupuesto activo para ese ámbito, categoría, mes y moneda."
+                    422 -> mensajeLimitePresupuestario(http) ?: "Revisa los límites antes de restaurar el presupuesto."
+                    else -> mensaje(e, "No se pudo restaurar el presupuesto. Intenta nuevamente.")
+                }
+            } finally {
+                if (isActive) guardando = false
+            }
+        }
+    }
+
+    fun limpiarErrorRestauracion() {
+        errorRestauracion = null
+    }
+
+    fun consumirRestaurado() {
+        restaurado = false
+    }
+
+    fun limpiarErrorFormulario() {
+        errorFormulario = null
+    }
+
+    fun limpiarErrorDesactivacion() {
+        errorDesactivacion = null
+    }
+
+    fun consumirDesactivado() {
+        desactivado = false
+    }
+
     fun consumirGuardado() {
         guardado = false
+    }
+
+    private suspend fun revisarLimite(
+        token: String,
+        categoriaId: String?,
+        inicioMes: String,
+        moneda: String,
+        porCuenta: Boolean,
+        importe: BigDecimal,
+        presupuestoId: String? = null
+    ): String? {
+        if (categoriaId == null) return null
+
+        fun conflicto(lista: List<PresupuestoResponse>): String? {
+            val activos = lista.filter {
+                it.estado == "ACTIVE" && it.id != presupuestoId && it.categoriaId == categoriaId &&
+                    it.inicioMes == inicioMes && it.moneda == moneda
+            }
+            val especificos = activos.filter { it.cuentaId != null }
+            val general = if (porCuenta) {
+                activos.firstOrNull { it.cuentaId == null }?.limite ?: return null
+            } else importe
+            val sumaActual = especificos.sumOf { it.limite }
+            val suma = if (porCuenta) sumaActual + importe else sumaActual
+            if (suma <= general) return null
+
+            val simbolo = if (moneda == "PEN") "S/" else "US\$"
+            val total = "$simbolo ${suma.setScale(2, RoundingMode.UNNECESSARY).toPlainString()}"
+            val maximo = "$simbolo ${general.setScale(2, RoundingMode.UNNECESSARY).toPlainString()}"
+            val categoria = activos.firstOrNull { it.categoria != null }?.categoria ?: "la categoría"
+            val mensaje = "En $categoria, los límites por cuenta sumarían $total y el límite general sería de $maximo."
+            return if (porCuenta) {
+                "$mensaje Reduce el límite de esta cuenta o aumenta el presupuesto general."
+            } else {
+                "$mensaje Ajusta primero los presupuestos por cuenta o indica un límite general mayor."
+            }
+        }
+
+        val lista = presupuestos
+        if (lista != null && conflicto(lista) == null) return null
+        // Otro dispositivo podría haber resuelto un conflicto del listado.
+        val actualizados = repositorio.consultar(token)
+        actualizados.forEach(::validarPresupuesto)
+        currentCoroutineContext().ensureActive()
+        return conflicto(actualizados)
     }
 
     private fun validarPresupuesto(presupuesto: PresupuestoResponse) {
@@ -174,8 +345,8 @@ internal class PresupuestosViewModel(
         is HttpException -> when (fallo.code()) {
             401 -> "Tu sesión expiró. Vuelve a iniciar sesión."
             403 -> "Necesitas un perfil para guardar presupuestos."
-            409 -> "Ya existe un presupuesto para ese ámbito, categoría, mes y moneda."
-            422 -> "Revisa la categoría, la cuenta, la moneda, el mes y el importe."
+            409 -> "Ya existe un presupuesto activo para ese ámbito, categoría, mes y moneda."
+            422 -> mensajeLimitePresupuestario(fallo) ?: "Revisa la categoría, la cuenta, la moneda, el mes y el importe."
             else -> defecto
         }
         is IOException -> "No se pudo conectar con el servidor. Intenta nuevamente."
