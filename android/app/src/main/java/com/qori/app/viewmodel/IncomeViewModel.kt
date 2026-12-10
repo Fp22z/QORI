@@ -18,7 +18,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.io.IOException
-import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
@@ -131,7 +130,7 @@ class IncomeViewModel(
             return
         }
 
-        val normalizedAmount = amount.trim().replace(',', '.')
+        val normalizedAmount = normalizarImporteMovimiento(amount)
         val today = LocalDate.now(ZoneId.of("America/Lima"))
 
         val account = accounts.orEmpty().find { it.id == accountId }
@@ -165,12 +164,7 @@ class IncomeViewModel(
             selectedDate < openingDate ->
                 "El ingreso no puede ser anterior a la apertura de la cuenta."
 
-            !normalizedAmount.matches(
-                Regex("[0-9]{1,17}([.][0-9]{1,2})?")
-            ) || normalizedAmount.toBigDecimal() <= BigDecimal.ZERO ->
-                "Ingresa un importe positivo con hasta dos decimales."
-
-            else -> ""
+            else -> errorImporteMovimiento(normalizedAmount).orEmpty()
         }
 
         if (error.isNotEmpty()) return

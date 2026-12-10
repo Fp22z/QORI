@@ -1,5 +1,8 @@
 package com.qori.app.ui.screens
 
+import com.qori.app.ui.mensajeQori
+import androidx.compose.ui.res.stringResource
+import com.qori.app.R
 import android.app.DatePickerDialog
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
@@ -21,6 +24,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 @Composable
+// "HU 9 aquí empieza"
 fun ExpenseScreen(
     token: String,
     onBack: () -> Unit,
@@ -78,19 +82,19 @@ fun ExpenseScreen(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Text(
-            "Registrar gasto",
+            stringResource(R.string.home_expense),
             style = MaterialTheme.typography.headlineSmall
         )
 
         when {
             loadError.isNotEmpty() -> {
                 Text(
-                    loadError,
+                    mensajeQori(loadError),
                     color = MaterialTheme.colorScheme.error
                 )
 
                 if (error.isNotEmpty() && pendingRetry) {
-                    Text(error, color = MaterialTheme.colorScheme.error)
+                    Text(mensajeQori(error), color = MaterialTheme.colorScheme.error)
                 }
                 TextButton(
                     enabled = !ocupado,
@@ -98,7 +102,7 @@ fun ExpenseScreen(
                         expenseViewModel.cargarDatos(token)
                     }
                 ) {
-                    Text("Reintentar")
+                    Text(stringResource(R.string.common_retry))
                 }
             }
 
@@ -107,18 +111,18 @@ fun ExpenseScreen(
             }
 
             accounts.isEmpty() && !pendingRetry -> {
-                Text("Agrega una cuenta antes de registrar un gasto.")
+                Text(stringResource(R.string.ui_agrega_una_cuenta_antes_de_registrar_un_gasto))
             }
 
             categories.isEmpty() && !pendingRetry -> {
-                Text("Todavía no hay categorías de gasto disponibles.")
+                Text(stringResource(R.string.ui_todavia_no_hay_categorias_de_gasto_disponibles))
             }
 
             else -> {
                 val editable = !ocupado && !pendingRetry
 
                 AccountSelector(
-                    label = "Cuenta",
+                    label = stringResource(R.string.ui_cuenta),
                     value = pendiente?.accountId ?: accountId,
                     options = accounts.associate {
                         it.id to "${it.name} · ${it.currency}"
@@ -129,7 +133,7 @@ fun ExpenseScreen(
 
                 if (selectedAccount != null) {
                     Text(
-                        "Disponible: " + expenseMoney(
+                        stringResource(R.string.ui_disponible_2) + expenseMoney(
                             selectedAccount.currency,
                             selectedAccount.availableBalance.toBigDecimal()
                         ),
@@ -138,7 +142,7 @@ fun ExpenseScreen(
                 }
 
                 AccountSelector(
-                    label = "Categoría de gasto",
+                    label = stringResource(R.string.ui_categoria_de_gasto),
                     value = pendiente?.categoryId ?: categoryId,
                     options = categories.associate {
                         it.id to it.name
@@ -148,7 +152,7 @@ fun ExpenseScreen(
                 )
 
                 Text(
-                    "Fecha del gasto",
+                    stringResource(R.string.ui_fecha_del_gasto),
                     style = MaterialTheme.typography.labelMedium
                 )
 
@@ -182,11 +186,16 @@ fun ExpenseScreen(
 
                 OutlinedTextField(
                     value = pendiente?.amount ?: amount,
-                    onValueChange = { amount = it },
+                    onValueChange = {
+                        amount = it
+                        expenseViewModel.limpiarErrorImporte()
+                    },
                     modifier = Modifier.fillMaxWidth(),
                     enabled = editable,
                     singleLine = true,
-                    label = { Text("Importe") },
+                    label = { Text(stringResource(R.string.ui_importe)) },
+                    isError = expenseViewModel.errorImporte != null,
+                    supportingText = { expenseViewModel.errorImporte?.let { Text(mensajeQori(it)) } },
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Decimal
                     )
@@ -194,7 +203,7 @@ fun ExpenseScreen(
 
                 if (error.isNotEmpty()) {
                     Text(
-                        error,
+                        mensajeQori(error),
                         color = MaterialTheme.colorScheme.error
                     )
                 }
@@ -214,9 +223,9 @@ fun ExpenseScreen(
                 ) {
                     Text(
                         when {
-                            saving -> "Guardando…"
-                            pendingRetry -> "Reintentar confirmación"
-                            else -> "Confirmar gasto"
+                            saving -> stringResource(R.string.profile_saving)
+                            pendingRetry -> stringResource(R.string.ui_reintentar_confirmacion)
+                            else -> stringResource(R.string.ui_confirmar_gasto)
                         }
                     )
                 }
@@ -229,7 +238,7 @@ fun ExpenseScreen(
                 enabled = !ocupado && !cargandoFormulario,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text(if (verificando) "Verificando…" else "Verificar estado")
+                Text(if (verificando) stringResource(R.string.ui_verificando) else stringResource(R.string.ui_verificar_estado))
             }
         }
 
@@ -237,7 +246,7 @@ fun ExpenseScreen(
             enabled = !ocupado,
             onClick = onBack
         ) {
-            Text("Volver")
+            Text(stringResource(R.string.profile_back))
         }
     }
 }

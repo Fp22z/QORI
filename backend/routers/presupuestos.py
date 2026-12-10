@@ -4,12 +4,13 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from database import engine
 from routers.session import require_user_id
+from services.ejecucion_presupuestaria import consultar_ejecucion
 
 router = APIRouter()
 BudgetAmount = Annotated[Decimal, Field(gt=0, max_digits=19, decimal_places=2)]
@@ -25,11 +26,20 @@ LOCK_BUDGET_SQL = text("""
 class CreateBudgetRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    category_id: UUID
+    category_id: UUID | None = None
     account_id: UUID | None = None
+    general: bool = False
     month_start: date
     currency: Literal["PEN", "USD"]
     amount: BudgetAmount
+
+    @model_validator(mode="after")
+    def validar_alcance(self):
+        if self.general and (self.category_id is not None or self.account_id is not None):
+            raise ValueError("El presupuesto general abarca todas las categorías y cuentas.")
+        if not self.general and self.category_id is None:
+            raise ValueError("Selecciona una categoría o el alcance general.")
+        return self
 
     @field_validator("month_start")
     @classmethod
@@ -142,21 +152,46 @@ def list_budgets(user_id: UUID = Depends(require_user_id)):
         raise HTTPException(503, "No se pudieron consultar los presupuestos.") from error
 
 
+class BudgetExecutionResponse(BaseModel):
+    limite: Decimal
+    ejecutado: Decimal
+    restante: Decimal
+    porcentaje: Decimal
+    moneda: Literal["PEN", "USD"]
+
+
+# "HU 23 aquí empieza"
+@router.get("/presupuestos/{budget_id}/ejecucion", response_model=BudgetExecutionResponse)
+def budget_execution(budget_id: UUID, user_id: UUID = Depends(require_user_id)):
+    try:
+        with engine.connect() as connection:
+            ejecucion = consultar_ejecucion(connection, user_id, budget_id)
+    except SQLAlchemyError as error:
+        raise HTTPException(503, "No se pudo consultar la ejecución del presupuesto.") from error
+
+    if ejecucion is None:
+        raise HTTPException(404, "No se encontró el presupuesto.")
+    return BudgetExecutionResponse(**ejecucion)
+
+
+# "HU 21 aquí empieza"
 @router.post("/presupuestos", status_code=201, response_model=BudgetResponse)
 def create_budget(budget: CreateBudgetRequest, user_id: UUID = Depends(require_user_id)):
-    params = {**budget.model_dump(), "user_id": user_id}
+    params = {**budget.model_dump(exclude={"general"}), "user_id": user_id}
     try:
         with engine.begin() as connection:
             connection.execute(text("SET TRANSACTION ISOLATION LEVEL READ COMMITTED"))
             bloquear_ambito(connection, user_id, budget.category_id, budget.month_start, budget.currency)
-            categoria = connection.execute(text("""
-                SELECT name FROM qori.categories
-                WHERE id = :category_id AND type = 'EXPENSE' AND status = 'ACTIVE'
-                  AND (is_system OR user_id = :user_id)
-                FOR SHARE
-            """), params).scalar_one_or_none()
-            if categoria is None:
-                raise HTTPException(422, "Selecciona una categoría de gasto activa.")
+            categoria = None
+            if not budget.general:
+                categoria = connection.execute(text("""
+                    SELECT name FROM qori.categories
+                    WHERE id = :category_id AND type = 'EXPENSE' AND status = 'ACTIVE'
+                      AND (is_system OR user_id = :user_id)
+                    FOR SHARE
+                """), params).scalar_one_or_none()
+                if categoria is None:
+                    raise HTTPException(422, "Selecciona una categoría de gasto activa.")
 
             cuenta = None
             if budget.account_id is not None:

@@ -96,7 +96,7 @@ class MovimientosConDatos(unittest.TestCase):
                 datos["updated_at"] = datetime.fromisoformat(datos["updated_at"])
             if "amount" in datos:
                 datos["amount"] = Decimal(str(datos["amount"]))
-            if "category_id" in datos:
+            if datos.get("category_id") is not None:
                 datos["category_id"] = UUID(datos["category_id"])
             filas.append(datos)
         return Resultado(filas)

@@ -1,5 +1,8 @@
 package com.qori.app.ui.screens
 
+import com.qori.app.ui.mensajeQori
+import androidx.compose.ui.res.stringResource
+import com.qori.app.R
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -83,47 +86,47 @@ fun CategoriesScreen(
         }
         AlertDialog(
             onDismissRequest = cancelar,
-            title = { Text(if (categoriaEditada == null) "Crear categoría" else "Editar categoría") },
+            title = { Text(if (categoriaEditada == null) stringResource(R.string.ui_crear_categoria) else stringResource(R.string.ui_editar_categoria)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(if (type == "INCOME") "Tipo: Ingreso" else "Tipo: Gasto")
+                    Text(if (type == "INCOME") stringResource(R.string.ui_tipo_ingreso) else stringResource(R.string.ui_tipo_gasto))
                     OutlinedTextField(
                         value = nombre,
                         onValueChange = { nombre = it },
-                        label = { Text("Nombre") },
+                        label = { Text(stringResource(R.string.profile_name)) },
                         singleLine = true,
                         enabled = !ocupado,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    if (errorOperacion != null) Text(errorOperacion, color = MaterialTheme.colorScheme.error)
+                    if (errorOperacion != null) Text(mensajeQori(errorOperacion), color = MaterialTheme.colorScheme.error)
                 }
             },
             confirmButton = {
                 TextButton(
                     onClick = { categoriesViewModel.guardar(token, nombre, categoriaEditada?.id) },
                     enabled = !ocupado
-                ) { Text(if (ocupado) "Guardando…" else "Guardar") }
+                ) { Text(if (ocupado) stringResource(R.string.profile_saving) else stringResource(R.string.ui_guardar)) }
             },
-            dismissButton = { TextButton(onClick = cancelar, enabled = !ocupado) { Text("Cancelar") } }
+            dismissButton = { TextButton(onClick = cancelar, enabled = !ocupado) { Text(stringResource(R.string.ui_cancelar)) } }
         )
     }
 
     categoriaParaDesactivar?.let { categoria ->
         AlertDialog(
             onDismissRequest = { categoriaParaDesactivar = null },
-            title = { Text("Desactivar categoría") },
+            title = { Text(stringResource(R.string.ui_desactivar_categoria)) },
             text = {
-                Text("La categoría «${categoria.name}» dejará de aparecer al registrar movimientos. " +
-                    "Se mantendrá en el historial.")
+                Text(stringResource(R.string.category_deactivate_notice, categoria.name) + " " +
+                    stringResource(R.string.ui_se_mantendra_en_el_historial))
             },
             confirmButton = {
                 TextButton(onClick = {
                     categoriaParaDesactivar = null
                     categoriesViewModel.desactivar(token, categoria.id)
-                }) { Text("Desactivar") }
+                }) { Text(stringResource(R.string.ui_desactivar)) }
             },
             dismissButton = {
-                TextButton(onClick = { categoriaParaDesactivar = null }) { Text("Cancelar") }
+                TextButton(onClick = { categoriaParaDesactivar = null }) { Text(stringResource(R.string.ui_cancelar)) }
             }
         )
     }
@@ -134,59 +137,59 @@ fun CategoriesScreen(
         contentPadding = PaddingValues(20.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        item { TextButton(onClick = volver, enabled = !ocupado) { Text("Volver") } }
-        item { Text("Categorías", style = MaterialTheme.typography.headlineSmall) }
+        item { TextButton(onClick = volver, enabled = !ocupado) { Text(stringResource(R.string.profile_back)) } }
+        item { Text(stringResource(R.string.ui_categorias), style = MaterialTheme.typography.headlineSmall) }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(
                     selected = type == "INCOME",
                     onClick = { categoriesViewModel.cambiarTipo(token, "INCOME") },
                     enabled = !ocupado,
-                    label = { Text("Ingresos") }
+                    label = { Text(stringResource(R.string.ui_ingresos)) }
                 )
                 FilterChip(
                     selected = type == "EXPENSE",
                     onClick = { categoriesViewModel.cambiarTipo(token, "EXPENSE") },
                     enabled = !ocupado,
-                    label = { Text("Gastos") }
+                    label = { Text(stringResource(R.string.ui_gastos)) }
                 )
             }
         }
         item {
             Button(onClick = { abrirFormulario(null) }, enabled = !ocupado && categories != null) {
-                Text("Nueva categoría")
+                Text(stringResource(R.string.ui_nueva_categoria))
             }
         }
-        if (aviso != null) item { Text(aviso) }
+        if (aviso != null) item { Text(mensajeQori(aviso)) }
         if (!formularioAbierto && errorOperacion != null) {
-            item { Text(errorOperacion, color = MaterialTheme.colorScheme.error) }
+            item { Text(mensajeQori(errorOperacion), color = MaterialTheme.colorScheme.error) }
         }
         if (ocupado && !formularioAbierto) item { CircularProgressIndicator() }
 
         when {
             error != null -> item {
-                Text(error, color = MaterialTheme.colorScheme.error)
+                Text(mensajeQori(error), color = MaterialTheme.colorScheme.error)
                 TextButton(onClick = { categoriesViewModel.cargarCategorias(token) }, enabled = !ocupado) {
-                    Text("Reintentar")
+                    Text(stringResource(R.string.common_retry))
                 }
             }
             categories == null -> item { CircularProgressIndicator() }
-            categories.isEmpty() -> item { Text("No hay categorías para este tipo.") }
+            categories.isEmpty() -> item { Text(stringResource(R.string.ui_no_hay_categorias_para_este_tipo)) }
             else -> items(categories, key = { it.id }) { categoria ->
                 OutlinedCard(modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(14.dp)) {
                         Text(categoria.name, style = MaterialTheme.typography.titleMedium)
                         when {
-                            categoria.isSystem -> Text("Del sistema")
-                            !categoria.esEditable -> Text("Desactivada")
+                            categoria.isSystem -> Text(stringResource(R.string.ui_del_sistema))
+                            !categoria.esEditable -> Text(stringResource(R.string.ui_desactivada))
                             else -> {
                                 TextButton(onClick = { abrirFormulario(categoria) }, enabled = !ocupado) {
-                                    Text("Editar")
+                                    Text(stringResource(R.string.ui_editar))
                                 }
                                 TextButton(onClick = {
                                     categoriesViewModel.limpiarMensajes()
                                     categoriaParaDesactivar = categoria
-                                }, enabled = !ocupado) { Text("Desactivar") }
+                                }, enabled = !ocupado) { Text(stringResource(R.string.ui_desactivar)) }
                             }
                         }
                     }
@@ -195,7 +198,7 @@ fun CategoriesScreen(
         }
         if (categories != null) item {
             TextButton(onClick = { categoriesViewModel.cargarCategorias(token) }, enabled = !ocupado) {
-                Text("Actualizar")
+                Text(stringResource(R.string.ui_actualizar))
             }
         }
     }

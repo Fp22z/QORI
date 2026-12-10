@@ -1,5 +1,8 @@
 package com.qori.app.viewmodel
 
+import com.qori.app.data.remote.MENSAJE_SIN_CONEXION
+import com.qori.app.data.remote.mensajeErrorRed
+
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -8,6 +11,7 @@ import androidx.lifecycle.viewModelScope
 import com.google.gson.JsonParseException
 import com.google.gson.JsonParser
 import com.google.gson.stream.MalformedJsonException
+import com.qori.app.data.model.CategoriaHistorial
 import com.qori.app.data.model.CuentaHistorial
 import com.qori.app.data.model.CursorHistorial
 import com.qori.app.data.model.FiltrosHistorial
@@ -36,6 +40,8 @@ internal class HistorialViewModel(
     var movimientos by mutableStateOf<List<MovimientoHistorial>>(emptyList())
         private set
     var cuentas by mutableStateOf<List<CuentaHistorial>>(emptyList())
+        private set
+    var categorias by mutableStateOf<List<CategoriaHistorial>>(emptyList())
         private set
     var cargando by mutableStateOf(false)
         private set
@@ -146,6 +152,7 @@ internal class HistorialViewModel(
                 val pagina = repository.consultar(token, seleccion, cursor)
                 ensureActive()
                 pagina.cuentas?.let { cuentas = it }
+                pagina.categorias?.let { categorias = it }
                 movimientos = if (cursor == null) {
                     pagina.movimientos
                 } else {
@@ -157,13 +164,10 @@ internal class HistorialViewModel(
             } catch (e: Exception) {
                 ensureActive()
                 error = when (e) {
-                    is HttpException -> when (e.code()) {
-                        401 -> "Tu sesión expiró. Inicia sesión nuevamente."
-                        422 -> "Revisa los filtros e inténtalo nuevamente."
-                        else -> "No se pudo consultar el historial. Intenta nuevamente."
-                    }
+                    is HttpException -> if (e.code() == 422) "Revisa los filtros e inténtalo nuevamente."
+                    else mensajeErrorRed(e.code(), "No se pudo consultar el historial. Intenta nuevamente.")
                     is JsonParseException, is MalformedJsonException -> "El servidor devolvió un historial inválido."
-                    is IOException -> "No se pudo conectar. Revisa tu conexión e intenta nuevamente."
+                    is IOException -> MENSAJE_SIN_CONEXION
                     else -> "El servidor devolvió datos de historial que no se pudieron leer."
                 }
             } finally {

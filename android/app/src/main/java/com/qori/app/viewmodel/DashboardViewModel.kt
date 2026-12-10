@@ -1,5 +1,8 @@
 package com.qori.app.viewmodel
 
+import com.qori.app.data.remote.MENSAJE_SIN_CONEXION
+import com.qori.app.data.remote.mensajeErrorRed
+
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -24,8 +27,8 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
 
-internal enum class PeriodoDashboard(val etiqueta: String) {
-    MES_ACTUAL("Mes actual"), MES_ANTERIOR("Mes anterior"), PERSONALIZADO("Rango personalizado")
+internal enum class PeriodoDashboard {
+    MES_ACTUAL, MES_ANTERIOR, PERSONALIZADO
 }
 
 internal class DashboardViewModel(
@@ -101,13 +104,10 @@ internal class DashboardViewModel(
             } catch (e: Exception) {
                 ensureActive()
                 error = when (e) {
-                    is HttpException -> when (e.code()) {
-                        401 -> "Tu sesión expiró. Vuelve a iniciar sesión."
-                        422 -> "Revisa las fechas del periodo."
-                        else -> "No se pudieron consultar los indicadores."
-                    }
+                    is HttpException -> if (e.code() == 422) "Revisa las fechas del periodo."
+                    else mensajeErrorRed(e.code(), "No se pudieron consultar los indicadores.")
                     is JsonParseException, is MalformedJsonException -> "El servidor devolvió indicadores inválidos."
-                    is IOException -> "No hay conexión con el servidor."
+                    is IOException -> MENSAJE_SIN_CONEXION
                     else -> "No se pudieron leer los indicadores."
                 }
             } finally {

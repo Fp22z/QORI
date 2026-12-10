@@ -1,5 +1,8 @@
 package com.qori.app.ui.screens
 
+import com.qori.app.ui.mensajeQori
+import androidx.compose.ui.res.stringResource
+import com.qori.app.R
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -65,12 +68,12 @@ internal fun EditAccountScreen(
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("Editar cuenta", style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(R.string.ui_editar_cuenta), style = MaterialTheme.typography.headlineSmall)
         if (cargando) {
             CircularProgressIndicator()
         }
         if (error != null) {
-            Text(error, color = MaterialTheme.colorScheme.error)
+            Text(mensajeQori(error), color = MaterialTheme.colorScheme.error)
         }
 
         if (cuenta != null) {
@@ -85,19 +88,19 @@ internal fun EditAccountScreen(
                 value = nombre,
                 onValueChange = { nombre = it },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("Nombre") },
+                label = { Text(stringResource(R.string.profile_name)) },
                 enabled = !ocupado,
                 singleLine = true
             )
 
             Box {
                 OutlinedButton(onClick = { menuAbierto = true }, enabled = !ocupado) {
-                    Text("Tipo: ${editAccountViewModel.tipos.getValue(tipo)}")
+                    Text(stringResource(R.string.account_type_value, etiquetaTipoCuenta(tipo)))
                 }
                 DropdownMenu(expanded = menuAbierto && !ocupado, onDismissRequest = { menuAbierto = false }) {
-                    editAccountViewModel.tipos.forEach { (valor, etiqueta) ->
+                    editAccountViewModel.tipos.keys.forEach { valor ->
                         DropdownMenuItem(
-                            text = { Text(etiqueta) },
+                            text = { Text(etiquetaTipoCuenta(valor)) },
                             onClick = {
                                 tipo = valor
                                 menuAbierto = false
@@ -107,18 +110,27 @@ internal fun EditAccountScreen(
                 }
             }
 
-            Text("Moneda: ${cuenta.currency}")
-            Text("Fecha de apertura: $apertura")
+            Text(stringResource(R.string.field_currency_value, cuenta.currency))
+            Text(stringResource(R.string.account_opened, apertura))
             Button(
                 onClick = { editAccountViewModel.guardar(token, nombre, tipo) },
                 enabled = !ocupado
             ) {
-                Text(if (ocupado) "Guardando…" else "Guardar cambios")
+                Text(if (ocupado) stringResource(R.string.profile_saving) else stringResource(R.string.profile_save))
             }
         } else if (!cargando && error != null) {
-            TextButton(onClick = { editAccountViewModel.cargar(token) }) { Text("Reintentar") }
+            TextButton(onClick = { editAccountViewModel.cargar(token) }) { Text(stringResource(R.string.common_retry)) }
         }
 
-        TextButton(onClick = cancelar, enabled = !ocupado) { Text("Cancelar") }
+        TextButton(onClick = cancelar, enabled = !ocupado) { Text(stringResource(R.string.ui_cancelar)) }
     }
 }
+
+@Composable
+private fun etiquetaTipoCuenta(tipo: String): String = stringResource(
+    when (tipo) {
+        "CASH" -> R.string.ui_efectivo
+        "BANK" -> R.string.ui_banco
+        else -> R.string.ui_billetera_digital
+    }
+)

@@ -10,6 +10,8 @@ import retrofit2.Response
 internal class PresupuestosRepository(private val apiService: ApiService) {
     suspend fun consultar(token: String) = leer(apiService.listBudgets(token))
 
+    suspend fun consultarEjecucion(token: String, id: String) = leer(apiService.budgetExecution(token, id))
+
     suspend fun categoriasGasto(token: String) = leer(apiService.listCategories(token, "EXPENSE"))
 
     suspend fun cuentasActivas(token: String) = leer(apiService.listAccounts(token))

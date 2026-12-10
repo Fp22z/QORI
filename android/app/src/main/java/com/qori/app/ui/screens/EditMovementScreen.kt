@@ -1,5 +1,8 @@
 package com.qori.app.ui.screens
 
+import com.qori.app.ui.mensajeQori
+import androidx.compose.ui.res.stringResource
+import com.qori.app.R
 import android.app.DatePickerDialog
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
@@ -58,9 +61,9 @@ internal fun EditMovementScreen(
             .verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("Editar movimiento", style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(R.string.ui_editar_movimiento), style = MaterialTheme.typography.headlineSmall)
         if (modelo.cargando) CircularProgressIndicator()
-        modelo.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        modelo.error?.let { Text(mensajeQori(it), color = MaterialTheme.colorScheme.error) }
         if (movimiento != null) {
             val contexto = LocalContext.current
             var importe by remember(movimiento.id) { mutableStateOf(movimiento.amount.toPlainString()) }
@@ -72,12 +75,12 @@ internal fun EditMovementScreen(
             DisposableEffect(Unit) { onDispose { selectorFecha?.dismiss() } }
             val categoriaActiva = modelo.categorias.firstOrNull { it.id == categoriaId }
 
-            Text(if (movimiento.type == "INCOME") "Ingreso" else "Gasto")
-            Text("Cuenta: ${movimiento.account.name} (${movimiento.account.currency})")
+            Text(if (movimiento.type == "INCOME") stringResource(R.string.ui_ingreso) else stringResource(R.string.ui_gasto))
+            Text(stringResource(R.string.movement_account_value, movimiento.account.name, movimiento.account.currency))
             OutlinedTextField(
                 value = importe,
                 onValueChange = { importe = it },
-                label = { Text("Importe") },
+                label = { Text(stringResource(R.string.ui_importe)) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 singleLine = true,
                 enabled = !ocupado,
@@ -89,11 +92,11 @@ internal fun EditMovementScreen(
                     fecha.year, fecha.monthValue - 1, fecha.dayOfMonth
                 ).also { it.show() }
             }) {
-                Text("Fecha: ${fecha.format(DateTimeFormatter.ofPattern("dd/MM/uuuu"))}")
+                Text(stringResource(R.string.movement_date_value, fecha.format(DateTimeFormatter.ofPattern("dd/MM/uuuu"))))
             }
             Box {
                 OutlinedButton(enabled = !ocupado && modelo.categorias.isNotEmpty(), onClick = { menu = true }) {
-                    Text(categoriaActiva?.name ?: movimiento.category ?: "Elegir categoría")
+                    Text(categoriaActiva?.name ?: movimiento.category ?: stringResource(R.string.ui_elegir_categoria))
                 }
                 DropdownMenu(expanded = menu && !ocupado, onDismissRequest = { menu = false }) {
                     modelo.categorias.forEach { categoria ->
@@ -105,33 +108,33 @@ internal fun EditMovementScreen(
                 }
             }
             if (categoriaActiva == null) {
-                Text("Selecciona una categoría activa para guardar.")
+                Text(stringResource(R.string.ui_selecciona_una_categoria_activa_para_guardar))
             }
             Button(enabled = !ocupado && categoriaActiva != null, onClick = { confirmar = true }) {
-                Text(if (ocupado) "Guardando…" else "Guardar cambios")
+                Text(if (ocupado) stringResource(R.string.profile_saving) else stringResource(R.string.profile_save))
             }
             if (modelo.error != null) {
                 TextButton(enabled = !ocupado, onClick = { modelo.cargar(token) }) {
-                    Text("Volver a cargar el movimiento")
+                    Text(stringResource(R.string.ui_volver_a_cargar_el_movimiento))
                 }
             }
             if (confirmar) {
                 AlertDialog(
                     onDismissRequest = { confirmar = false },
-                    title = { Text("Guardar corrección") },
-                    text = { Text("Se actualizará el movimiento y el saldo se calculará con el importe corregido.") },
+                    title = { Text(stringResource(R.string.ui_guardar_correccion)) },
+                    text = { Text(stringResource(R.string.ui_se_actualizara_el_movimiento_y_el_saldo_se_calcu)) },
                     confirmButton = {
                         TextButton(onClick = {
                             confirmar = false
                             modelo.guardar(token, importe, fecha, categoriaId)
-                        }) { Text("Confirmar") }
+                        }) { Text(stringResource(R.string.ui_confirmar)) }
                     },
-                    dismissButton = { TextButton(onClick = { confirmar = false }) { Text("Volver") } }
+                    dismissButton = { TextButton(onClick = { confirmar = false }) { Text(stringResource(R.string.profile_back)) } }
                 )
             }
         } else if (!modelo.cargando && modelo.error != null) {
-            TextButton(onClick = { modelo.cargar(token) }) { Text("Reintentar") }
+            TextButton(onClick = { modelo.cargar(token) }) { Text(stringResource(R.string.common_retry)) }
         }
-        TextButton(enabled = !ocupado, onClick = cancelar) { Text("Cancelar") }
+        TextButton(enabled = !ocupado, onClick = cancelar) { Text(stringResource(R.string.ui_cancelar)) }
     }
 }

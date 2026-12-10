@@ -1,11 +1,15 @@
 package com.qori.app.viewmodel
 
+import com.qori.app.data.remote.MENSAJE_SIN_CONEXION
+import com.qori.app.data.remote.mensajeErrorRed
+
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.gson.JsonParseException
+import com.qori.app.data.model.ProfileResponse
 import com.qori.app.data.model.UpdateProfileRequest
 import com.qori.app.repository.ProfileRepository
 import kotlinx.coroutines.CancellationException
@@ -40,7 +44,7 @@ class ProfileViewModel(
     var exito by mutableStateOf("")
         private set
 
-    var nombreGuardado by mutableStateOf<String?>(null)
+    var perfilGuardado by mutableStateOf<ProfileResponse?>(null)
         private set
 
     fun cargarPerfil(token: String) {
@@ -57,16 +61,12 @@ class ProfileViewModel(
                     moneda = perfil.preferred_currency
                     cargado = true
                 } else {
-                    error = if (respuesta.code() == 401) {
-                        "Tu sesión expiró. Vuelve a iniciar sesión."
-                    } else {
-                        "No se pudo cargar tu perfil."
-                    }
+                    error = mensajeErrorRed(respuesta.code(), "No se pudo cargar tu perfil.")
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: IOException) {
-                error = "No hay conexión con el servidor."
+                error = MENSAJE_SIN_CONEXION
             } catch (_: JsonParseException) {
                 error = "No se pudo cargar tu perfil."
             }
@@ -89,7 +89,7 @@ class ProfileViewModel(
     }
 
     fun guardarPerfil(token: String) {
-        if (!cargado || guardando || nombreGuardado != null) return
+        if (!cargado || guardando || perfilGuardado != null) return
 
         val nombreLimpio = nombre.trim()
         error = when {
@@ -108,18 +108,17 @@ class ProfileViewModel(
                 if (respuesta.isSuccessful && perfil != null) {
                     nombre = perfil.display_name
                     exito = "Perfil actualizado."
-                    nombreGuardado = perfil.display_name
+                    perfilGuardado = perfil
                 } else {
                     error = when (respuesta.code()) {
-                        401 -> "Tu sesión expiró."
                         422 -> "Revisa el nombre, el idioma y la moneda."
-                        else -> "No se pudo guardar el perfil. Intenta nuevamente."
+                        else -> mensajeErrorRed(respuesta.code(), "No se pudo guardar el perfil. Intenta nuevamente.")
                     }
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: IOException) {
-                error = "No hay conexión con el servidor."
+                error = MENSAJE_SIN_CONEXION
             } catch (_: JsonParseException) {
                 error = "No se pudo guardar el perfil. Intenta nuevamente."
             } finally {
@@ -128,8 +127,8 @@ class ProfileViewModel(
         }
     }
 
-    fun consumirNombreGuardado() {
-        nombreGuardado = null
+    fun consumirPerfilGuardado() {
+        perfilGuardado = null
     }
 
     fun reiniciar() {
@@ -142,6 +141,6 @@ class ProfileViewModel(
         guardando = false
         error = ""
         exito = ""
-        nombreGuardado = null
+        perfilGuardado = null
     }
 }

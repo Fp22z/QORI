@@ -16,6 +16,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from database import engine
 from routers.session import require_user_id
+from services.saldos import SALDO_REGISTRADO_SQL, SALDO_RESERVADO_SQL
 
 router = APIRouter()
 
@@ -43,26 +44,11 @@ class BalancesResponse(BaseModel):
     totals: list[CurrencyTotal]
 
 
-BALANCE_SQL = """
+BALANCE_SQL = f"""
     SELECT a.id, a.name, a.type, a.currency, a.opening_balance,
-           a.opening_balance + COALESCE(m.net, 0) + COALESCE(t.net, 0) AS registered_balance,
-           COALESCE(r.reserved, 0) AS reserved_balance
+           ({SALDO_REGISTRADO_SQL}) AS registered_balance,
+           ({SALDO_RESERVADO_SQL}) AS reserved_balance
     FROM qori.accounts a
-    LEFT JOIN LATERAL (
-        SELECT SUM(CASE WHEN type = 'INCOME' THEN amount ELSE -amount END) AS net
-        FROM qori.transactions
-        WHERE user_id = a.user_id AND account_id = a.id AND status = 'CONFIRMED'
-    ) m ON TRUE
-    LEFT JOIN LATERAL (
-        SELECT SUM(CASE WHEN to_account_id = a.id THEN amount ELSE -amount END) AS net
-        FROM qori.internal_transfers
-        WHERE user_id = a.user_id AND status = 'CONFIRMED'
-          AND (from_account_id = a.id OR to_account_id = a.id)
-    ) t ON TRUE
-    LEFT JOIN LATERAL (
-        SELECT SUM(amount) AS reserved FROM qori.goal_reservations
-        WHERE account_id = a.id AND status = 'ACTIVE'
-    ) r ON TRUE
     WHERE a.user_id = :user_id AND a.status = 'ACTIVE'
 """
 

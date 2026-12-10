@@ -1,5 +1,8 @@
 package com.qori.app.ui.screens
 
+import com.qori.app.ui.mensajeQori
+import androidx.compose.ui.res.stringResource
+import com.qori.app.R
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -32,61 +35,61 @@ internal fun TransferScreen(token: String, onBack: () -> Unit, onSaved: () -> Un
         Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("Transferir entre cuentas", style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(R.string.ui_transferir_entre_cuentas), style = MaterialTheme.typography.headlineSmall)
         if (ocupado) LinearProgressIndicator(Modifier.fillMaxWidth())
-        modelo.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        modelo.error?.let { Text(mensajeQori(it), color = MaterialTheme.colorScheme.error) }
         if (pendiente != null) {
-            Text("Hay una transferencia pendiente por ${pendiente.amount}.")
+            Text(stringResource(R.string.transfer_pending_amount, pendiente.amount))
             val origen = modelo.cuentas.firstOrNull { it.id == pendiente.origin }
             val destino = modelo.cuentas.firstOrNull { it.id == pendiente.target }
             if (origen != null && destino != null) Text("${origen.name} → ${destino.name} · ${origen.currency}")
             pendiente.description?.let { Text(it) }
-            Button(enabled = !ocupado, onClick = { modelo.verificar(token) }) { Text("Verificar estado") }
-            OutlinedButton(enabled = !ocupado, onClick = { modelo.reintentar(token) }) { Text("Reintentar transferencia") }
+            Button(enabled = !ocupado, onClick = { modelo.verificar(token) }) { Text(stringResource(R.string.ui_verificar_estado)) }
+            OutlinedButton(enabled = !ocupado, onClick = { modelo.reintentar(token) }) { Text(stringResource(R.string.ui_reintentar_transferencia)) }
         } else if (modelo.comprobado && modelo.cuentas.isNotEmpty()) {
             val origen = modelo.cuentas.firstOrNull { it.id == origenId }
             val destinos = modelo.cuentas.filter { origen != null && it.id != origen.id && it.currency == origen.currency }
-            Text("Las cuentas de origen y destino deben tener la misma moneda.")
-            ElegirCuentaTransferencia("Origen", origen, modelo.cuentas, !ocupado) {
+            Text(stringResource(R.string.ui_las_cuentas_de_origen_y_destino_deben_tener_la_m))
+            ElegirCuentaTransferencia(stringResource(R.string.ui_origen), origen, modelo.cuentas, !ocupado) {
                 origenId = it.id
                 destinoId = null
             }
-            origen?.let { Text("Disponible: ${it.availableBalance} ${it.currency}") }
-            ElegirCuentaTransferencia("Destino", destinos.firstOrNull { it.id == destinoId }, destinos, !ocupado) {
+            origen?.let { Text(stringResource(R.string.account_available_value, it.availableBalance, it.currency)) }
+            ElegirCuentaTransferencia(stringResource(R.string.ui_destino), destinos.firstOrNull { it.id == destinoId }, destinos, !ocupado) {
                 destinoId = it.id
             }
-            if (origen != null && destinos.isEmpty()) Text("No hay otra cuenta activa con esta moneda.")
+            if (origen != null && destinos.isEmpty()) Text(stringResource(R.string.ui_no_hay_otra_cuenta_activa_con_esta_moneda))
             OutlinedTextField(
-                value = importe, onValueChange = { importe = it }, label = { Text("Importe") },
+                value = importe, onValueChange = { importe = it }, label = { Text(stringResource(R.string.ui_importe)) },
                 singleLine = true, enabled = !ocupado, modifier = Modifier.fillMaxWidth(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
             )
             OutlinedTextField(
-                value = concepto, onValueChange = { concepto = it }, label = { Text("Concepto (opcional)") },
+                value = concepto, onValueChange = { concepto = it }, label = { Text(stringResource(R.string.ui_concepto_opcional)) },
                 enabled = !ocupado, modifier = Modifier.fillMaxWidth()
             )
             Button(enabled = !ocupado && origen != null && destinoId != null, onClick = { confirmar = true }) {
-                Text("Guardar")
+                Text(stringResource(R.string.ui_guardar))
             }
             if (confirmar) {
                 AlertDialog(
                     onDismissRequest = { confirmar = false },
-                    title = { Text("Confirmar transferencia") },
-                    text = { Text("Se descontará el importe del origen y se abonará al destino.") },
+                    title = { Text(stringResource(R.string.ui_confirmar_transferencia)) },
+                    text = { Text(stringResource(R.string.ui_se_descontara_el_importe_del_origen_y_se_abonara)) },
                     confirmButton = {
                         TextButton(onClick = {
                             confirmar = false
                             modelo.transferir(token, origenId, destinoId, importe, concepto)
-                        }) { Text("Transferir") }
+                        }) { Text(stringResource(R.string.ui_transferir)) }
                     },
-                    dismissButton = { TextButton(onClick = { confirmar = false }) { Text("Volver") } }
+                    dismissButton = { TextButton(onClick = { confirmar = false }) { Text(stringResource(R.string.profile_back)) } }
                 )
             }
         } else if (!ocupado) {
-            if (modelo.error == null) Text("Necesitas cuentas activas para transferir.")
-            TextButton(onClick = { modelo.cargar(token) }) { Text("Volver a cargar") }
+            if (modelo.error == null) Text(stringResource(R.string.ui_necesitas_cuentas_activas_para_transferir))
+            TextButton(onClick = { modelo.cargar(token) }) { Text(stringResource(R.string.ui_volver_a_cargar)) }
         }
-        TextButton(enabled = !ocupado, onClick = volver) { Text("Cancelar") }
+        TextButton(enabled = !ocupado, onClick = volver) { Text(stringResource(R.string.ui_cancelar)) }
     }
 }
 
@@ -101,7 +104,7 @@ private fun ElegirCuentaTransferencia(
     var desplegado by remember { mutableStateOf(false) }
     Box {
         OutlinedButton(onClick = { desplegado = true }, enabled = habilitado && opciones.isNotEmpty()) {
-            Text("$titulo: ${seleccion?.let { "${it.name} (${it.currency})" } ?: "Seleccionar cuenta"}")
+            Text("$titulo: ${seleccion?.let { "${it.name} (${it.currency})" } ?: stringResource(R.string.ui_seleccionar_cuenta)}")
         }
         DropdownMenu(expanded = desplegado && habilitado, onDismissRequest = { desplegado = false }) {
             opciones.forEach { cuenta ->

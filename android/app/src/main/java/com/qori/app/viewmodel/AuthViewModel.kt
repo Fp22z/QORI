@@ -21,7 +21,7 @@ class AuthViewModel(
     alcance: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 ) : ViewModel(alcance) {
 
-    class Sesion(val usuario: LoginResponse, val usuarioId: UUID, val generacion: UUID)
+    class Sesion(val usuario: LoginResponse, val usuarioId: UUID, val generacion: UUID, val idioma: String)
 
     enum class Aviso(val mensaje: String, val breve: Boolean = false) {
         USUARIO_VERIFICADO("Usuario verificado correctamente", breve = true),
@@ -75,7 +75,7 @@ class AuthViewModel(
             if (respuesta.isSuccessful && usuario != null) {
                 val idVerificado = UUID.fromString(usuario.user_id)
                 val usuarioVerificado = sesion.copy(nombre = usuario.nombre, correo = usuario.correo)
-                sesionActual = Sesion(usuarioVerificado, idVerificado, UUID.randomUUID())
+                sesionActual = Sesion(usuarioVerificado, idVerificado, UUID.randomUUID(), usuario.preferred_language ?: "es")
                 aviso = Aviso.USUARIO_VERIFICADO
             } else {
                 aviso = Aviso.ERROR_VERIFICACION
@@ -122,10 +122,10 @@ class AuthViewModel(
         }
     }
 
-    fun actualizarNombre(generacion: UUID, nombre: String) {
+    fun actualizarPerfil(generacion: UUID, nombre: String, idioma: String) {
         val sesion = sesionActual ?: return
         if (sesion.generacion == generacion) {
-            sesionActual = Sesion(sesion.usuario.copy(nombre = nombre), sesion.usuarioId, generacion)
+            sesionActual = Sesion(sesion.usuario.copy(nombre = nombre), sesion.usuarioId, generacion, idioma)
         }
     }
 

@@ -2,7 +2,7 @@ package com.qori.app.data.model
 
 import com.google.gson.annotations.SerializedName
 
-// HU09 - Registrar gasto: JSON que se envía a POST /movimientos/gastos
+// "HU 9 aquí empieza"
 data class CreateExpenseRequest(
     @SerializedName("account_id") val accountId: String,
     @SerializedName("category_id") val categoryId: String,

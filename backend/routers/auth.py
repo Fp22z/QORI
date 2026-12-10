@@ -4,6 +4,9 @@ import httpx
 from dotenv import load_dotenv
 from fastapi import APIRouter, HTTPException, Header
 from pydantic import BaseModel
+from starlette.concurrency import run_in_threadpool
+from services.perfil import consultar_perfil_publico
+from services.errores import verificar_respuesta_sesion
 
 load_dotenv()
 
@@ -176,14 +179,13 @@ async def iniciar_sesion(datos: LoginUsuario):
         )
 
     sesion = respuesta.json()
+    nombre, _ = await run_in_threadpool(consultar_perfil_publico, sesion.get("user", {}))
 
     
     return {
         "estado": "OK",
         "mensaje": "Inicio de sesión exitoso.",
-        "nombre": sesion.get("user", {})
-            .get("user_metadata", {})
-            .get("display_name", ""),
+        "nombre": nombre,
         "correo": sesion.get("user", {}).get("email", ""),
         "access_token": sesion["access_token"],
         "refresh_token": sesion["refresh_token"],
@@ -245,10 +247,7 @@ async def cerrar_sesion(
 
 # HU04 - Identificación del usuario autenticado
 
-@router.get("/auth/me")
-async def obtener_usuario(
-    authorization: str = Header(...)
-):
+async def obtener_usuario(authorization: str):
 
     if not authorization.startswith("Bearer "):
         raise HTTPException(
@@ -278,18 +277,17 @@ async def obtener_usuario(
             detail="No se pudo verificar la sesión."
         )
 
-    if respuesta.status_code != 200:
-        raise HTTPException(
-            status_code=401,
-            detail="Sesión inválida o expirada."
-        )
+    verificar_respuesta_sesion(respuesta.status_code)
 
     usuario = respuesta.json()
+    return {"user_id": usuario["id"], "correo": usuario.get("email", ""), "datos_auth": usuario}
 
+
+@router.get("/auth/me")
+async def consultar_usuario(authorization: str = Header(...)):
+    usuario = await obtener_usuario(authorization)
+    nombre, idioma = await run_in_threadpool(consultar_perfil_publico, usuario["datos_auth"])
     return {
-        "user_id": usuario["id"],
-        "correo": usuario.get("email", ""),
-        "nombre": usuario.get(
-            "user_metadata", {}
-        ).get("display_name", "")
+        "user_id": usuario["user_id"], "correo": usuario["correo"],
+        "nombre": nombre, "preferred_language": idioma,
     }

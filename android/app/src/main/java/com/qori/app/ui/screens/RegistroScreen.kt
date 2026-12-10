@@ -1,5 +1,9 @@
 package com.qori.app.ui.screens
 
+import com.qori.app.ui.mensajeQori
+import com.qori.app.ui.LocalMensajesQori
+import androidx.compose.ui.res.stringResource
+import com.qori.app.R
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -36,6 +40,7 @@ fun RegistroScreen(
 ) {
 
     val context = LocalContext.current
+    val mensajes = LocalMensajesQori.current
 
     var nombre by remember { mutableStateOf("") }
     var correo by remember { mutableStateOf("") }
@@ -60,16 +65,16 @@ fun RegistroScreen(
     ) {
 
         Text(
-            text = "Crear cuenta en QORI",
+            text = stringResource(R.string.ui_crear_cuenta_en_qori),
             style = MaterialTheme.typography.headlineMedium
         )
 
-        Text("Completa tus datos para registrarte.")
+        Text(stringResource(R.string.ui_completa_tus_datos_para_registrarte))
 
         OutlinedTextField(
             value = nombre,
             onValueChange = { nombre = it },
-            label = { Text("Nombre completo") },
+            label = { Text(stringResource(R.string.ui_nombre_completo)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
@@ -77,7 +82,7 @@ fun RegistroScreen(
         OutlinedTextField(
             value = correo,
             onValueChange = { correo = it },
-            label = { Text("Correo electrónico") },
+            label = { Text(stringResource(R.string.profile_email)) },
             keyboardOptions = KeyboardOptions(
                 keyboardType = KeyboardType.Email
             ),
@@ -88,7 +93,7 @@ fun RegistroScreen(
         OutlinedTextField(
             value = contrasena,
             onValueChange = { contrasena = it },
-            label = { Text("Contraseña") },
+            label = { Text(stringResource(R.string.ui_contrasena)) },
             visualTransformation = PasswordVisualTransformation(),
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
@@ -97,7 +102,7 @@ fun RegistroScreen(
         OutlinedTextField(
             value = confirmarContrasena,
             onValueChange = { confirmarContrasena = it },
-            label = { Text("Confirmar contraseña") },
+            label = { Text(stringResource(R.string.ui_confirmar_contrasena)) },
             visualTransformation = PasswordVisualTransformation(),
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
@@ -112,15 +117,15 @@ fun RegistroScreen(
                     confirmarContrasena
                 )
                 if (errorValidacion != null) {
-                    Toast.makeText(context, errorValidacion, Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, mensajes[errorValidacion] ?: errorValidacion, Toast.LENGTH_LONG).show()
                 }
             },
             enabled = !cargando,
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(
-                if (cargando) "Registrando..."
-                else "Registrarse"
+                if (cargando) stringResource(R.string.ui_registrando)
+                else stringResource(R.string.ui_registrarse)
             )
         }
 
@@ -130,14 +135,14 @@ fun RegistroScreen(
 
         if (mensaje.isNotEmpty()) {
             Text(
-                text = mensaje,
+                text = mensajeQori(mensaje),
                 style = MaterialTheme.typography.bodyMedium
             )
         }
         TextButton(
             onClick = onIniciarSesion
         ) {
-            Text("¿Ya tienes una cuenta? Iniciar sesión")
+            Text(stringResource(R.string.ui_ya_tienes_una_cuenta_iniciar_sesion))
         }
     }
 }

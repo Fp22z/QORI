@@ -1,5 +1,7 @@
 package com.qori.app.ui.screens
 
+import com.qori.app.ui.mensajeQori
+import androidx.compose.ui.res.stringResource
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.selection.selectable
@@ -39,6 +41,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,14 +66,24 @@ import java.time.ZoneId
 import java.util.Locale
 
 @Composable
-internal fun PlanificarScreen(onPresupuestos: () -> Unit) {
+internal fun PlanificarScreen(
+    onPresupuestos: () -> Unit,
+    onMetas: () -> Unit,
+    onAgenda: () -> Unit,
+    onAlertas: () -> Unit,
+    onReportes: () -> Unit
+) {
     Column(
         modifier = Modifier.fillMaxSize().safeDrawingPadding()
             .verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("Planificar", style = MaterialTheme.typography.headlineSmall)
-        Button(onClick = onPresupuestos) { Text("Presupuestos") }
+        Text(stringResource(R.string.ui_planificar), style = MaterialTheme.typography.headlineSmall)
+        Button(onClick = onPresupuestos) { Text(stringResource(R.string.ui_presupuestos)) }
+        Button(onClick = onMetas) { Text(stringResource(R.string.goals_title)) }
+        Button(onClick = onAgenda) { Text(stringResource(R.string.agenda_titulo)) }
+        Button(onClick = onAlertas) { Text(stringResource(R.string.alertas_titulo)) }
+        Button(onClick = onReportes) { Text(stringResource(R.string.reportes_titulo)) }
     }
 }
 
@@ -84,48 +97,61 @@ internal fun PresupuestosScreen(
     onArchivados: () -> Unit = {},
     archivados: Boolean = false
 ) {
+    var presupuestoConsultado by remember(archivados) { mutableStateOf<PresupuestoResponse?>(null) }
     var porConfirmar by remember(archivados) { mutableStateOf<PresupuestoResponse?>(null) }
     var aviso by remember(archivados) { mutableStateOf<String?>(null) }
     val presupuestos = if (archivados) modelo.presupuestosArchivados else modelo.presupuestosActivos
     val error = modelo.errorLista
     val exito = if (archivados) modelo.restaurado else modelo.desactivado
     val errorAccion = if (archivados) modelo.errorRestauracion else modelo.errorDesactivacion
-    val accion = if (archivados) "Restaurar" else "Desactivar"
-    val formatoImporte = remember {
-        NumberFormat.getNumberInstance(Locale.forLanguageTag("es-PE")).apply {
+    val accion = if (archivados) stringResource(R.string.ui_restaurar) else stringResource(R.string.ui_desactivar)
+    val idioma = LocalResources.current.configuration.locales[0]
+    val formatoImporte = remember(idioma) {
+        NumberFormat.getNumberInstance(if (idioma.language == "es") Locale.forLanguageTag("es-PE") else idioma).apply {
             minimumFractionDigits = 2
             maximumFractionDigits = 2
         }
     }
 
     BackHandler { if (!modelo.guardando) onBack() }
-    LaunchedEffect(token, archivados) { modelo.cargar(token) }
+    LaunchedEffect(token) { modelo.cargarSiHaceFalta(token) }
+    val mensajeRestaurado = stringResource(R.string.ui_presupuesto_restaurado)
+    val mensajeDesactivado = stringResource(R.string.ui_presupuesto_desactivado)
     LaunchedEffect(exito) {
         if (exito) {
             porConfirmar = null
             if (archivados) {
-                aviso = "Presupuesto restaurado."
+                aviso = mensajeRestaurado
                 modelo.consumirRestaurado()
             } else {
-                aviso = "Presupuesto desactivado."
+                aviso = mensajeDesactivado
                 modelo.consumirDesactivado()
             }
         }
+    }
+
+    presupuestoConsultado?.let { presupuesto ->
+        EjecucionPresupuestoDialog(
+            presupuesto = presupuesto,
+            modelo = modelo,
+            token = token,
+            onCerrar = { presupuestoConsultado = null }
+        )
     }
 
     porConfirmar?.let { presupuesto ->
         val cancelar = { if (!modelo.guardando) porConfirmar = null }
         AlertDialog(
             onDismissRequest = cancelar,
-            title = { Text("$accion presupuesto") },
+            title = { Text(stringResource(if (archivados) R.string.budget_restore_title else R.string.budget_deactivate_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        if (archivados) "El presupuesto volverá a aparecer entre los activos."
-                        else "El presupuesto dejará de estar activo. Sus registros se conservarán."
+                        if (archivados) stringResource(R.string.ui_el_presupuesto_volvera_a_aparecer_entre_los_acti)
+                        else stringResource(R.string.ui_el_presupuesto_dejara_de_estar_activo_sus_regist)
                     )
                     if (modelo.guardando) LinearProgressIndicator(Modifier.fillMaxWidth())
-                    errorAccion?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                    errorAccion?.let { Text(mensajeQori(it), color = MaterialTheme.colorScheme.error) }
                 }
             },
             confirmButton = {
@@ -138,7 +164,7 @@ internal fun PresupuestosScreen(
                 ) { Text(accion) }
             },
             dismissButton = {
-                TextButton(onClick = cancelar, enabled = !modelo.guardando) { Text("Cancelar") }
+                TextButton(onClick = cancelar, enabled = !modelo.guardando) { Text(stringResource(R.string.ui_cancelar)) }
             }
         )
     }
@@ -150,12 +176,12 @@ internal fun PresupuestosScreen(
     ) {
         item {
             TextButton(onClick = onBack, enabled = !modelo.guardando) {
-                Text(if (archivados) "Atrás" else "Volver")
+                Text(if (archivados) stringResource(R.string.ui_atras) else stringResource(R.string.profile_back))
             }
         }
         item {
             Text(
-                if (archivados) "Presupuestos archivados" else "Presupuestos",
+                if (archivados) stringResource(R.string.ui_presupuestos_archivados) else stringResource(R.string.ui_presupuestos),
                 style = MaterialTheme.typography.headlineSmall
             )
         }
@@ -168,38 +194,41 @@ internal fun PresupuestosScreen(
                 Button(
                     onClick = onCrear, enabled = !modelo.guardando, modifier = Modifier.weight(1f),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
-                ) { Text("Nuevo presupuesto") }
+                ) { Text(stringResource(R.string.ui_nuevo_presupuesto)) }
                 OutlinedButton(
                     onClick = onArchivados, enabled = !modelo.guardando,
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                 ) {
                     Icon(painterResource(R.drawable.ic_qori_archivo), contentDescription = null)
-                    Text("Archivados", Modifier.padding(start = 6.dp))
+                    Text(stringResource(R.string.ui_archivados), Modifier.padding(start = 6.dp))
                 }
             }
         }
-        aviso?.let { mensaje -> item { Text(mensaje) } }
+        aviso?.let { mensaje -> item { Text(mensajeQori(mensaje)) } }
         when {
             error != null -> item {
-                Text(error, color = MaterialTheme.colorScheme.error)
-                TextButton(onClick = { modelo.cargar(token) }) { Text("Reintentar") }
+                Text(mensajeQori(error), color = MaterialTheme.colorScheme.error)
+                TextButton(onClick = { modelo.cargar(token) }) { Text(stringResource(R.string.common_retry)) }
             }
             presupuestos == null -> item { CircularProgressIndicator() }
             presupuestos.isEmpty() -> item {
-                Text(if (archivados) "Todavía no tienes presupuestos archivados" else "Todavía no tienes presupuestos.")
+                Text(if (archivados) stringResource(R.string.ui_todavia_no_tienes_presupuestos_archivados) else stringResource(R.string.ui_todavia_no_tienes_presupuestos))
             }
             else -> items(presupuestos, key = { it.id }) { presupuesto ->
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(presupuesto.nombreCategoria(), style = MaterialTheme.typography.titleMedium)
-                        Text(nombreMesPresupuesto(YearMonth.parse(presupuesto.inicioMes.take(7))))
+                        Text(nombreMesPresupuesto(YearMonth.parse(presupuesto.inicioMes.take(7)), idioma))
                         Text(presupuesto.nombreAmbito())
-                        Text("Límite: ${formatoImporte.format(presupuesto.limite)} ${presupuesto.moneda}")
-                        if (archivados) Text("Desactivado")
+                        Text(stringResource(R.string.budget_amount_value, formatoImporte.format(presupuesto.limite), presupuesto.moneda))
+                        if (archivados) Text(stringResource(R.string.ui_desactivado))
+                        TextButton(onClick = { presupuestoConsultado = presupuesto }, enabled = !modelo.guardando) {
+                            Text(stringResource(R.string.budget_execution_open))
+                        }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (!archivados) {
                                 TextButton(onClick = { onEditar(presupuesto) }, enabled = !modelo.guardando) {
-                                    Text("Editar")
+                                    Text(stringResource(R.string.ui_editar))
                                 }
                             }
                             TextButton(
@@ -227,6 +256,7 @@ internal fun CrearPresupuestoScreen(
     onGuardado: () -> Unit,
     presupuesto: PresupuestoResponse? = null
 ) {
+    var general by remember { mutableStateOf(false) }
     var categoriaId by remember { mutableStateOf<String?>(null) }
     var porCuenta by remember { mutableStateOf(false) }
     var cuentaId by remember { mutableStateOf<String?>(null) }
@@ -239,6 +269,7 @@ internal fun CrearPresupuestoScreen(
     val cuentas = modelo.cuentas
     val cuenta = if (porCuenta) cuentas?.firstOrNull { it.id == cuentaId } else null
     val moneda = presupuesto?.moneda ?: if (porCuenta) cuenta?.currency else monedaGeneral
+    val idioma = LocalResources.current.configuration.locales[0]
     val mesResumen = presupuesto?.let { YearMonth.parse(it.inicioMes.take(7)) } ?: mes
     val volver = { if (!modelo.guardando && !modelo.guardado) onBack() }
 
@@ -261,39 +292,55 @@ internal fun CrearPresupuestoScreen(
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
-                if (presupuesto == null) "Nuevo presupuesto" else "Editar presupuesto",
+                if (presupuesto == null) stringResource(R.string.ui_nuevo_presupuesto) else stringResource(R.string.ui_editar_presupuesto),
                 style = MaterialTheme.typography.headlineSmall
             )
             Text(
-                if (presupuesto == null) "Define un límite de gasto mensual para una categoría."
-                else "Modifica el importe máximo de este presupuesto."
+                if (presupuesto == null) stringResource(R.string.presupuesto_nuevo_resumen)
+                else stringResource(R.string.ui_modifica_el_importe_maximo_de_este_presupuesto)
             )
         }
 
         if (presupuesto != null) {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Categoría: ${presupuesto.nombreCategoria()}")
-                    Text("Ámbito: ${presupuesto.nombreAmbito()}")
-                    Text("Mes: ${nombreMesPresupuesto(mesResumen)}")
-                    Text("Moneda: ${presupuesto.moneda}")
+                    Text(stringResource(R.string.budget_category_value, presupuesto.nombreCategoria()))
+                    Text(stringResource(R.string.budget_scope_value, presupuesto.nombreAmbito()))
+                    Text(stringResource(R.string.budget_month_value, nombreMesPresupuesto(mesResumen, idioma)))
+                    Text(stringResource(R.string.field_currency_value, presupuesto.moneda))
                 }
             }
         } else {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Categoría", style = MaterialTheme.typography.titleSmall)
-                SelectorPresupuesto(categoria?.name ?: "Seleccionar categoría", categorias.orEmpty(),
+            OpcionAgenda(
+                stringResource(R.string.presupuesto_alcance),
+                if (general) "GENERAL" else "CATEGORIA",
+                listOf(
+                    "GENERAL" to stringResource(R.string.ui_general),
+                    "CATEGORIA" to stringResource(R.string.ui_categoria)
+                ),
+                !ocupado
+            ) {
+                general = it == "GENERAL"
+                if (general) {
+                    categoriaId = null
+                    porCuenta = false
+                    cuentaId = null
+                }
+            }
+            if (!general) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(stringResource(R.string.ui_categoria), style = MaterialTheme.typography.titleSmall)
+                SelectorPresupuesto(categoria?.name ?: stringResource(R.string.ui_seleccionar_categoria), categorias.orEmpty(),
                     !ocupado, { it.name }, { categoriaId = it.id })
                 when {
                     categorias == null && modelo.errorFormulario == null -> CircularProgressIndicator()
-                    categorias == null -> TextButton(onClick = { modelo.cargarCategorias(token) }) { Text("Reintentar") }
-                    categorias.isEmpty() -> Text("Necesitas una categoría de gasto activa.")
+                    categorias == null -> TextButton(onClick = { modelo.cargarCategorias(token) }) { Text(stringResource(R.string.common_retry)) }
+                    categorias.isEmpty() -> Text(stringResource(R.string.ui_necesitas_una_categoria_de_gasto_activa))
                 }
             }
 
-            Column(Modifier.selectableGroup()) {
-                Text("¿Dónde se aplicará?", style = MaterialTheme.typography.titleSmall)
-                listOf("Todas mis cuentas", "Una cuenta específica").forEachIndexed { indice, texto ->
+            if (!general) Column(Modifier.selectableGroup()) {
+                Text(stringResource(R.string.ui_donde_se_aplicara), style = MaterialTheme.typography.titleSmall)
+                listOf(stringResource(R.string.ui_todas_mis_cuentas), stringResource(R.string.ui_una_cuenta_especifica)).forEachIndexed { indice, texto ->
                     val especifica = indice == 1
                     val elegir = { porCuenta = especifica }
                     Row(
@@ -312,29 +359,30 @@ internal fun CrearPresupuestoScreen(
 
             if (porCuenta) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Cuenta", style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(R.string.ui_cuenta), style = MaterialTheme.typography.titleSmall)
                     SelectorPresupuesto(
-                        cuenta?.let { "${it.name} · ${it.currency}" } ?: "Seleccionar cuenta",
+                        cuenta?.let { "${it.name} · ${it.currency}" } ?: stringResource(R.string.ui_seleccionar_cuenta),
                         cuentas.orEmpty(), !ocupado, { "${it.name} · ${it.currency}" }, { cuentaId = it.id }
                     )
                     Text(
-                        "La moneda del presupuesto se establece según la cuenta elegida.",
+                        stringResource(R.string.ui_la_moneda_del_presupuesto_se_establece_segun_la),
                         style = MaterialTheme.typography.bodySmall
                     )
                     when {
                         modelo.errorCuentas != null -> {
                             Text(modelo.errorCuentas.orEmpty(), color = MaterialTheme.colorScheme.error)
-                            TextButton(onClick = { modelo.cargarCuentas(token) }) { Text("Reintentar") }
+                            TextButton(onClick = { modelo.cargarCuentas(token) }) { Text(stringResource(R.string.common_retry)) }
                         }
                         cuentas == null -> CircularProgressIndicator()
-                        cuentas.isEmpty() -> Text("Necesitas una cuenta activa para este ámbito.")
+                        cuentas.isEmpty() -> Text(stringResource(R.string.ui_necesitas_una_cuenta_activa_para_este_ambito))
                     }
                 }
             }
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Importe máximo", style = MaterialTheme.typography.titleSmall)
+            val etiquetaImporte = stringResource(R.string.ui_importe_maximo)
+            Text(etiquetaImporte, style = MaterialTheme.typography.titleSmall)
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -342,7 +390,7 @@ internal fun CrearPresupuestoScreen(
                 OutlinedTextField(
                     value = importe, onValueChange = { importe = it }, placeholder = { Text("0.00") },
                     singleLine = true, enabled = !ocupado, modifier = Modifier.weight(1f)
-                        .semantics { contentDescription = "Importe máximo" },
+                        .semantics { contentDescription = etiquetaImporte },
                     shape = RoundedCornerShape(16.dp),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
                 )
@@ -364,22 +412,24 @@ internal fun CrearPresupuestoScreen(
 
         if (presupuesto == null) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Mes", style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.ui_mes), style = MaterialTheme.typography.titleSmall)
                 Card(Modifier.fillMaxWidth()) {
                     Row(
                         Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        val etiquetaAnterior = stringResource(R.string.indicator_previous_month)
+                        val etiquetaSiguiente = stringResource(R.string.ui_mes_siguiente)
                         val anterior = desplazarMesPresupuesto(mes, -1)
                         val siguiente = desplazarMesPresupuesto(mes, 1)
                         IconButton(
                             onClick = { mes = anterior }, enabled = !ocupado && anterior != mes,
-                            modifier = Modifier.semantics { contentDescription = "Mes anterior" }
+                            modifier = Modifier.semantics { contentDescription = etiquetaAnterior }
                         ) { Text("‹", style = MaterialTheme.typography.headlineSmall) }
-                        Text(nombreMesPresupuesto(mes).replaceFirstChar { it.titlecase() })
+                        Text(nombreMesPresupuesto(mes, idioma).replaceFirstChar { it.titlecase() })
                         IconButton(
                             onClick = { mes = siguiente }, enabled = !ocupado && siguiente != mes,
-                            modifier = Modifier.semantics { contentDescription = "Mes siguiente" }
+                            modifier = Modifier.semantics { contentDescription = etiquetaSiguiente }
                         ) { Text("›", style = MaterialTheme.typography.headlineSmall) }
                     }
                 }
@@ -388,43 +438,45 @@ internal fun CrearPresupuestoScreen(
 
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Resumen", style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.ui_resumen), style = MaterialTheme.typography.titleSmall)
                 Text(resumenPresupuesto(
                     importe, moneda, presupuesto?.nombreCategoria() ?: categoria?.name, mesResumen,
                     if (presupuesto == null) porCuenta else presupuesto.cuentaId != null,
-                    presupuesto?.cuenta ?: presupuesto?.cuentaId ?: cuenta?.name
+                    presupuesto?.cuenta ?: presupuesto?.cuentaId ?: cuenta?.name, idioma
                 ))
-                Text("No se descontará dinero de tus cuentas.", style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.ui_no_se_descontara_dinero_de_tus_cuentas), style = MaterialTheme.typography.bodySmall)
             }
         }
 
         if (modelo.guardando) LinearProgressIndicator(Modifier.fillMaxWidth())
-        modelo.errorFormulario?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        modelo.errorFormulario?.let { Text(mensajeQori(it), color = MaterialTheme.colorScheme.error) }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedButton(onClick = volver, enabled = !ocupado, modifier = Modifier.weight(1f)) {
-                Text("Cancelar")
+                Text(stringResource(R.string.ui_cancelar))
             }
             Button(
                 onClick = {
                     if (presupuesto != null) {
                         modelo.editar(token, presupuesto, importe)
                     } else if (moneda != null && (!porCuenta || cuenta != null)) {
-                        modelo.guardar(token, categoriaId, mes.toString(), moneda, importe, cuenta?.id)
+                        modelo.guardar(token, categoriaId, mes.toString(), moneda, importe, cuenta?.id, general)
                     }
                 },
                 enabled = !ocupado && (presupuesto != null ||
-                    (!categorias.isNullOrEmpty() && (!porCuenta || cuenta != null))),
+                    general || (categoriaId != null && (!porCuenta || cuenta != null))),
                 modifier = Modifier.weight(1f)
-            ) { Text("Guardar") }
+            ) { Text(stringResource(R.string.ui_guardar)) }
         }
     }
 }
 
+@Composable
 private fun PresupuestoResponse.nombreCategoria() =
-    categoria ?: if (categoriaId == null) "General" else "Categoría"
+    categoria ?: if (categoriaId == null) stringResource(R.string.ui_general) else stringResource(R.string.ui_categoria)
 
+@Composable
 private fun PresupuestoResponse.nombreAmbito() =
-    if (cuentaId == null) "Todas mis cuentas" else "Cuenta: ${cuenta ?: cuentaId}"
+    if (cuentaId == null) stringResource(R.string.ui_todas_mis_cuentas) else stringResource(R.string.account_name_value, cuenta ?: cuentaId)
 
 @Composable
 private fun <T> SelectorPresupuesto(

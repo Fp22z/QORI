@@ -2,13 +2,10 @@
 # El perfil está en qori.profiles y se crea solo al registrarse (trigger handle_new_user).
 # El usuario siempre sale del token validado: nunca se recibe un user_id desde Android (HU04).
 
-import os
 from typing import Literal
 from uuid import UUID
 
-import httpx
-from dotenv import load_dotenv
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
@@ -16,12 +13,8 @@ from sqlalchemy.exc import SQLAlchemyError
 from database import engine
 from routers.session import require_user_id
 
-load_dotenv()
 
 router = APIRouter()
-
-SUPABASE_URL = os.getenv("SUPABASE_URL", "").rstrip("/")
-SUPABASE_KEY = os.getenv("SUPABASE_PUBLISHABLE_KEY", "")
 
 
 class ProfileResponse(BaseModel):
@@ -64,10 +57,9 @@ def get_profile(user_id: UUID = Depends(require_user_id)):
 
 
 @router.patch("/perfil", response_model=ProfileResponse)
-async def update_profile(
+def update_profile(
     datos: UpdateProfileRequest,
     user_id: UUID = Depends(require_user_id),
-    authorization: str | None = Header(default=None),
 ):
     try:
         with engine.begin() as connection:
@@ -84,18 +76,5 @@ async def update_profile(
         raise HTTPException(503, "No se pudo guardar el perfil. Intenta nuevamente.") from error
     if row is None:
         raise HTTPException(404, "No se encontró tu perfil.")
-
-    # El login lee el nombre desde Supabase Auth: se actualiza también allí para que coincida.
-    # Si falla, el perfil ya quedó guardado; el nombre se corrige en el siguiente cambio.
-    if SUPABASE_URL and SUPABASE_KEY and authorization:
-        try:
-            async with httpx.AsyncClient(timeout=15.0) as client:
-                await client.put(
-                    f"{SUPABASE_URL}/auth/v1/user",
-                    headers={"apikey": SUPABASE_KEY, "Authorization": authorization},
-                    json={"data": {"display_name": datos.display_name}},
-                )
-        except httpx.RequestError:
-            pass
 
     return ProfileResponse(**row)

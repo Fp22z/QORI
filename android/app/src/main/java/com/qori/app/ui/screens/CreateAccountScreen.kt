@@ -1,5 +1,8 @@
 package com.qori.app.ui.screens
 
+import com.qori.app.ui.mensajeQori
+import androidx.compose.ui.res.stringResource
+import com.qori.app.R
 import android.app.DatePickerDialog
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
@@ -58,12 +61,12 @@ fun CreateAccountScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
-            "Cuenta financiera",
+            stringResource(R.string.ui_cuenta_financiera),
             style = MaterialTheme.typography.headlineSmall
         )
 
         Text(
-            "Crear cuenta virtual",
+            stringResource(R.string.ui_crear_cuenta_virtual),
             style = MaterialTheme.typography.bodySmall
         )
 
@@ -72,28 +75,28 @@ fun CreateAccountScreen(
             onValueChange = { name = it },
             modifier = Modifier.fillMaxWidth(),
             enabled = !saving,
-            label = { Text("Nombre de la cuenta") },
+            label = { Text(stringResource(R.string.ui_nombre_de_la_cuenta)) },
             singleLine = true
         )
 
         AccountSelector(
-            label = "Tipo de cuenta",
+            label = stringResource(R.string.ui_tipo_de_cuenta),
             value = type,
             options = mapOf(
-                "CASH" to "Efectivo",
-                "BANK" to "Banco",
-                "DIGITAL_WALLET" to "Billetera digital"
+                "CASH" to stringResource(R.string.ui_efectivo),
+                "BANK" to stringResource(R.string.ui_banco),
+                "DIGITAL_WALLET" to stringResource(R.string.ui_billetera_digital)
             ),
             enabled = !saving,
             onSelect = { type = it }
         )
 
         AccountSelector(
-            label = "Moneda",
+            label = stringResource(R.string.ui_moneda),
             value = currency,
             options = mapOf(
-                "PEN" to "Soles",
-                "USD" to "Dólares"
+                "PEN" to stringResource(R.string.ui_soles),
+                "USD" to stringResource(R.string.ui_dolares)
             ),
             enabled = !saving,
             onSelect = { currency = it }
@@ -104,7 +107,7 @@ fun CreateAccountScreen(
             onValueChange = { balance = it },
             modifier = Modifier.fillMaxWidth(),
             enabled = !saving,
-            label = { Text("Saldo inicial") },
+            label = { Text(stringResource(R.string.ui_saldo_inicial)) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(
                 keyboardType = KeyboardType.Decimal
@@ -112,7 +115,7 @@ fun CreateAccountScreen(
         )
 
         Text(
-            "Fecha de inicio",
+            stringResource(R.string.ui_fecha_de_inicio),
             style = MaterialTheme.typography.labelMedium
         )
 
@@ -141,13 +144,13 @@ fun CreateAccountScreen(
             Text(
                 openingDate?.format(
                     DateTimeFormatter.ofPattern("dd/MM/yyyy")
-                ) ?: "Seleccionar fecha"
+                ) ?: stringResource(R.string.ui_seleccionar_fecha)
             )
         }
 
         if (error.isNotEmpty()) {
             Text(
-                error,
+                mensajeQori(error),
                 color = MaterialTheme.colorScheme.error
             )
         }
@@ -167,7 +170,7 @@ fun CreateAccountScreen(
             }
         ) {
             Text(
-                if (saving) "Guardando…" else "Guardar cuenta"
+                if (saving) stringResource(R.string.profile_saving) else stringResource(R.string.ui_guardar_cuenta)
             )
         }
 
@@ -175,7 +178,7 @@ fun CreateAccountScreen(
             enabled = !saving,
             onClick = onBack
         ) {
-            Text("Cancelar")
+            Text(stringResource(R.string.ui_cancelar))
         }
     }
 }

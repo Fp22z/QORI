@@ -1,5 +1,8 @@
 package com.qori.app.ui.screens
 
+import com.qori.app.ui.mensajeQori
+import androidx.compose.ui.res.stringResource
+import com.qori.app.R
 import android.app.DatePickerDialog
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -42,10 +45,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 private val formatoFecha = DateTimeFormatter.ofPattern("dd/MM/uuuu")
-private val tiposHistorial = listOf(
-    null to "Ingresos y gastos", "INCOME" to "Ingresos", "EXPENSE" to "Gastos", "TRANSFER" to "Transferencias"
-)
-
+// "HU 19 aquí empieza"
 @Composable
 internal fun MovimientosScreen(
     token: String,
@@ -55,8 +55,20 @@ internal fun MovimientosScreen(
     historialViewModel: HistorialViewModel,
     onEditar: (String) -> Unit
 ) {
+    val tiposHistorial = listOf(
+        null to stringResource(R.string.ui_ingresos_y_gastos), "INCOME" to stringResource(R.string.ui_ingresos),
+        "EXPENSE" to stringResource(R.string.ui_gastos), "TRANSFER" to stringResource(R.string.ui_transferencias)
+    )
     val filtros = historialViewModel.filtros
-    val cuentas = listOf(null to "Todas") + historialViewModel.cuentas.map { it.id to "${it.name} (${it.currency})" }
+    val cuentas = listOf(null to stringResource(R.string.ui_todas)) + historialViewModel.cuentas.map { it.id to "${it.name} (${it.currency})" }
+    val etiquetaIngreso = stringResource(R.string.ui_ingreso)
+    val etiquetaGasto = stringResource(R.string.ui_gasto)
+    val categorias = listOf(null to stringResource(R.string.ui_todas)) + historialViewModel.categorias
+        .filter { filtros.tipo == null || it.type == filtros.tipo }
+        .map {
+            val tipo = if (it.type == "INCOME") etiquetaIngreso else etiquetaGasto
+            it.id to ("${it.name} ($tipo)")
+        }
     val error = historialViewModel.error
     val cargando = historialViewModel.cargando
     val anulando = historialViewModel.anulando
@@ -71,19 +83,19 @@ internal fun MovimientosScreen(
     porAnular?.let { movimiento ->
         AlertDialog(
             onDismissRequest = { porAnular = null },
-            title = { Text("Anular movimiento") },
+            title = { Text(stringResource(R.string.ui_anular_movimiento)) },
             text = {
-                Text("La anulación ajustará el saldo con el importe vigente y se conservará en el historial. " +
-                    "No se puede deshacer desde esta pantalla.")
+                Text(stringResource(R.string.ui_la_anulacion_ajustara_el_saldo_con_el_importe_vi) +
+                    stringResource(R.string.ui_no_se_puede_deshacer_desde_esta_pantalla))
             },
             confirmButton = {
                 TextButton(onClick = {
                     porAnular = null
                     historialViewModel.anular(token, movimiento.id)
-                }) { Text("Anular") }
+                }) { Text(stringResource(R.string.ui_anular)) }
             },
             dismissButton = {
-                TextButton(onClick = { porAnular = null }) { Text("Cancelar") }
+                TextButton(onClick = { porAnular = null }) { Text(stringResource(R.string.ui_cancelar)) }
             }
         )
     }
@@ -100,52 +112,57 @@ internal fun MovimientosScreen(
     ) {
         item {
             Column {
-                Text("Movimientos", style = MaterialTheme.typography.headlineSmall)
-                Button(onClick = onIngreso, enabled = !anulando) { Text("Registrar ingreso") }
-                Button(onClick = onGasto, enabled = !anulando) { Text("Registrar gasto") }
-                Button(onClick = onTransferir, enabled = !anulando) { Text("Transferir entre cuentas") }
+                Text(stringResource(R.string.ui_movimientos), style = MaterialTheme.typography.headlineSmall)
+                Button(onClick = onIngreso, enabled = !anulando) { Text(stringResource(R.string.ui_registrar_ingreso)) }
+                Button(onClick = onGasto, enabled = !anulando) { Text(stringResource(R.string.home_expense)) }
+                Button(onClick = onTransferir, enabled = !anulando) { Text(stringResource(R.string.ui_transferir_entre_cuentas)) }
             }
         }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                FiltroLista("Tipo", filtros.tipo, tiposHistorial) {
-                    historialViewModel.editarFiltros(filtros.copy(tipo = it))
+                FiltroLista(stringResource(R.string.ui_tipo), filtros.tipo, tiposHistorial) {
+                    historialViewModel.editarFiltros(filtros.copy(tipo = it, categoriaId = null))
                 }
-                FiltroLista("Cuenta", filtros.cuentaId, cuentas) {
+                FiltroLista(stringResource(R.string.ui_cuenta), filtros.cuentaId, cuentas) {
                     historialViewModel.editarFiltros(filtros.copy(cuentaId = it))
                 }
-                FiltroFecha("Desde", filtros.desde) {
+                if (filtros.tipo != "TRANSFER") {
+                    FiltroLista(stringResource(R.string.ui_categoria), filtros.categoriaId, categorias) {
+                        historialViewModel.editarFiltros(filtros.copy(categoriaId = it))
+                    }
+                }
+                FiltroFecha(stringResource(R.string.indicator_from), filtros.desde) {
                     historialViewModel.editarFiltros(filtros.copy(desde = it))
                 }
-                FiltroFecha("Hasta", filtros.hasta) {
+                FiltroFecha(stringResource(R.string.indicator_to), filtros.hasta) {
                     historialViewModel.editarFiltros(filtros.copy(hasta = it))
                 }
                 historialViewModel.errorFechas?.let {
-                    Text(it, color = MaterialTheme.colorScheme.error)
+                    Text(mensajeQori(it), color = MaterialTheme.colorScheme.error)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = { historialViewModel.aplicarFiltros(token) }, enabled = !cargando && !anulando) {
-                        Text("Aplicar filtros")
+                        Text(stringResource(R.string.ui_aplicar_filtros))
                     }
                     TextButton(enabled = !cargando && !anulando, onClick = {
                         historialViewModel.editarFiltros(FiltrosHistorial())
                         historialViewModel.aplicarFiltros(token)
-                    }) { Text("Limpiar") }
+                    }) { Text(stringResource(R.string.ui_limpiar)) }
                 }
                 TextButton(enabled = !cargando && !anulando, onClick = { historialViewModel.recargar(token) }) {
-                    Text("Actualizar historial")
+                    Text(stringResource(R.string.ui_actualizar_historial))
                 }
             }
         }
 
-        if (aviso != null) item { Text(aviso) }
-        if (errorAnulacion != null) item { Text(errorAnulacion, color = MaterialTheme.colorScheme.error) }
-        if (anulando) item { Text("Anulando movimiento…") }
+        if (aviso != null) item { Text(mensajeQori(aviso)) }
+        if (errorAnulacion != null) item { Text(mensajeQori(errorAnulacion), color = MaterialTheme.colorScheme.error) }
+        if (anulando) item { Text(stringResource(R.string.ui_anulando_movimiento)) }
         if (error != null) {
-            item { Text(error, color = MaterialTheme.colorScheme.error) }
+            item { Text(mensajeQori(error), color = MaterialTheme.colorScheme.error) }
         }
         if (!cargando && error == null && historialViewModel.movimientos.isEmpty()) {
-            item { Text("No hay movimientos para los filtros seleccionados.") }
+            item { Text(stringResource(R.string.ui_no_hay_movimientos_para_los_filtros_seleccionado)) }
         }
         items(historialViewModel.movimientos, key = { it.id }) { movimiento ->
             FilaMovimiento(
@@ -160,7 +177,7 @@ internal fun MovimientosScreen(
         } else if (historialViewModel.hayMas) {
             item {
                 OutlinedButton(onClick = { historialViewModel.cargarMas(token) }, enabled = !anulando) {
-                    Text(if (error == null) "Cargar más" else "Reintentar página")
+                    Text(if (error == null) stringResource(R.string.ui_cargar_mas) else stringResource(R.string.ui_reintentar_pagina))
                 }
             }
         }
@@ -175,7 +192,7 @@ private fun FiltroLista(
     onSeleccionar: (String?) -> Unit
 ) {
     var abierto by remember { mutableStateOf(false) }
-    val nombre = opciones.firstOrNull { it.first == seleccion }?.second ?: "Sin selección"
+    val nombre = opciones.firstOrNull { it.first == seleccion }?.second ?: stringResource(R.string.ui_sin_seleccion)
     Column {
         OutlinedButton(onClick = { abierto = true }) { Text("$etiqueta: $nombre") }
         DropdownMenu(expanded = abierto, onDismissRequest = { abierto = false }) {
@@ -204,9 +221,9 @@ private fun FiltroFecha(etiqueta: String, fecha: LocalDate?, onCambiar: (LocalDa
                 { _, anio, mes, dia -> onCambiar(LocalDate.of(anio, mes + 1, dia)) },
                 inicial.year, inicial.monthValue - 1, inicial.dayOfMonth
             ).also { it.show() }
-        }) { Text("$etiqueta: ${fecha?.format(formatoFecha) ?: "Cualquier fecha"}") }
+        }) { Text("$etiqueta: ${fecha?.format(formatoFecha) ?: stringResource(R.string.ui_cualquier_fecha)}") }
         if (fecha != null) {
-            TextButton(onClick = { onCambiar(null) }) { Text("Quitar") }
+            TextButton(onClick = { onCambiar(null) }) { Text(stringResource(R.string.ui_quitar)) }
         }
     }
 }
@@ -219,9 +236,9 @@ private fun FilaMovimiento(
     onAnular: () -> Unit
 ) {
     val tipo = when (movimiento.type) {
-        "INCOME" -> "Ingreso"
-        "EXPENSE" -> "Gasto"
-        else -> "Transferencia"
+        "INCOME" -> stringResource(R.string.ui_ingreso)
+        "EXPENSE" -> stringResource(R.string.ui_gasto)
+        else -> stringResource(R.string.ui_transferencia)
     }
     val signo = when (movimiento.type) {
         "INCOME" -> "+"
@@ -248,11 +265,11 @@ private fun FilaMovimiento(
             movimiento.category?.takeIf { it.isNotBlank() }?.let { Text(it) }
             movimiento.description?.takeIf { it.isNotBlank() }?.let { Text(it) }
             if (movimiento.esAnulado) {
-                Text("Anulado", color = MaterialTheme.colorScheme.error)
+                Text(stringResource(R.string.ui_anulado), color = MaterialTheme.colorScheme.error)
             }
             if (movimiento.permiteCambios) {
-                TextButton(onClick = onEditar, enabled = habilitado) { Text("Editar movimiento") }
-                TextButton(onClick = onAnular, enabled = habilitado) { Text("Anular movimiento") }
+                TextButton(onClick = onEditar, enabled = habilitado) { Text(stringResource(R.string.ui_editar_movimiento)) }
+                TextButton(onClick = onAnular, enabled = habilitado) { Text(stringResource(R.string.ui_anular_movimiento)) }
             }
         }
     }

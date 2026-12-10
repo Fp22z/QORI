@@ -1,5 +1,8 @@
 package com.qori.app.ui.screens
 
+import com.qori.app.ui.mensajeQori
+import androidx.compose.ui.res.stringResource
+import com.qori.app.R
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -39,21 +42,21 @@ fun AccountsScreen(
     cuentaParaDesactivar?.let { cuenta ->
         AlertDialog(
             onDismissRequest = { cuentaParaDesactivar = null },
-            title = { Text("Desactivar cuenta") },
+            title = { Text(stringResource(R.string.ui_desactivar_cuenta)) },
             text = {
                 Text(
-                    "La cuenta «${cuenta.name}» dejará de estar disponible para nuevos movimientos. " +
-                        "Su historial se conservará."
+                    stringResource(R.string.account_deactivate_notice, cuenta.name) + " " +
+                        stringResource(R.string.ui_su_historial_se_conservara)
                 )
             },
             confirmButton = {
                 TextButton(onClick = {
                     cuentaParaDesactivar = null
                     accountsViewModel.desactivarCuenta(token, cuenta.id)
-                }) { Text("Desactivar") }
+                }) { Text(stringResource(R.string.ui_desactivar)) }
             },
             dismissButton = {
-                TextButton(onClick = { cuentaParaDesactivar = null }) { Text("Cancelar") }
+                TextButton(onClick = { cuentaParaDesactivar = null }) { Text(stringResource(R.string.ui_cancelar)) }
             }
         )
     }
@@ -79,16 +82,16 @@ fun AccountsScreen(
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column {
                 TextButton(onClick = onBack, enabled = !ocupado) {
-                    Text("Volver")
+                    Text(stringResource(R.string.profile_back))
                 }
 
                 Text(
-                    "Mis cuentas",
+                    stringResource(R.string.home_accounts),
                     style = MaterialTheme.typography.headlineSmall
                 )
 
                 Text(
-                    "Saldo por cuenta virtual",
+                    stringResource(R.string.ui_saldo_por_cuenta_virtual),
                     style = MaterialTheme.typography.bodySmall
                 )
             }
@@ -98,10 +101,10 @@ fun AccountsScreen(
             item(span = { GridItemSpan(maxLineSpan) }) { LinearProgressIndicator(Modifier.fillMaxWidth()) }
         }
         if (aviso != null) {
-            item(span = { GridItemSpan(maxLineSpan) }) { Text(aviso) }
+            item(span = { GridItemSpan(maxLineSpan) }) { Text(mensajeQori(aviso)) }
         }
         errorDesactivacion?.let { mensaje ->
-            item(span = { GridItemSpan(maxLineSpan) }) { Text(mensaje, color = MaterialTheme.colorScheme.error) }
+            item(span = { GridItemSpan(maxLineSpan) }) { Text(mensajeQori(mensaje), color = MaterialTheme.colorScheme.error) }
         }
 
         when {
@@ -110,7 +113,7 @@ fun AccountsScreen(
             ) {
                 Column {
                     Text(
-                        error,
+                        mensajeQori(error),
                         color = MaterialTheme.colorScheme.error
                     )
 
@@ -120,7 +123,7 @@ fun AccountsScreen(
                             accountsViewModel.reintentar(token)
                         }
                     ) {
-                        Text("Reintentar")
+                        Text(stringResource(R.string.common_retry))
                     }
                 }
             }
@@ -133,8 +136,8 @@ fun AccountsScreen(
                 span = { GridItemSpan(maxLineSpan) }
             ) {
                 Text(
-                    "Todavía no tienes cuentas. " +
-                            "Agrega una para registrar tus ingresos."
+                    stringResource(R.string.ui_todavia_no_tienes_cuentas) +
+                            stringResource(R.string.ui_agrega_una_para_registrar_tus_ingresos)
                 )
             }
 
@@ -154,7 +157,7 @@ fun AccountsScreen(
                                 .padding(16.dp)
                         ) {
                             Text(
-                                "Saldo disponible",
+                                stringResource(R.string.ui_saldo_disponible),
                                 style = MaterialTheme.typography.titleMedium
                             )
 
@@ -171,7 +174,7 @@ fun AccountsScreen(
                                     )
 
                                     Text(
-                                        "Reservado: " + formatMoney(
+                                        stringResource(R.string.ui_reservado) + formatMoney(
                                             currency,
                                             sameCurrency.sumOf {
                                                 it.reservedBalance.toBigDecimal()
@@ -202,11 +205,11 @@ fun AccountsScreen(
                             )
 
                             TextButton(onClick = { onEdit(account.id) }, enabled = !ocupado) {
-                                Text("Editar cuenta")
+                                Text(stringResource(R.string.ui_editar_cuenta))
                             }
 
                             TextButton(onClick = { cuentaParaDesactivar = account }, enabled = !ocupado) {
-                                Text("Desactivar cuenta")
+                                Text(stringResource(R.string.ui_desactivar_cuenta))
                             }
                         }
                     }
@@ -221,7 +224,7 @@ fun AccountsScreen(
                     enabled = !ocupado,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("+ Agregar cuenta")
+                    Text(stringResource(R.string.ui_agregar_cuenta))
                 }
 
                 if (!accounts.isNullOrEmpty()) {
@@ -230,12 +233,12 @@ fun AccountsScreen(
                         enabled = !ocupado,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Registrar ingreso")
+                        Text(stringResource(R.string.ui_registrar_ingreso))
                     }
                 }
 
                 TextButton(onClick = onCategories, enabled = !ocupado) {
-                    Text("Consultar categorías")
+                    Text(stringResource(R.string.ui_consultar_categorias))
                 }
             }
         }

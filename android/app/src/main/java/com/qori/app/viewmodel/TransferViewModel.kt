@@ -1,5 +1,7 @@
 package com.qori.app.viewmodel
 
+import com.qori.app.data.remote.mensajeRechazoTransferencia
+
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -115,10 +117,13 @@ internal class TransferViewModel(
             ensureActive()
             if (resuelta) pendiente = null
         }
-        val razon = detalle?.get("mensaje")?.takeIf { it.isJsonPrimitive }?.asString
+        val motivo = detalle?.get("motivo")?.takeIf { it.isJsonPrimitive }?.asString
+        val mensajeAnterior = detalle?.get("mensaje")?.takeIf { it.isJsonPrimitive }?.asString
+        val aviso = mensajeRechazoTransferencia(motivo, mensajeAnterior)
         error = when {
-            razon != null && pendiente != null -> "$razon Verifica el estado del intento anterior."
-            razon != null -> razon
+            aviso != null && pendiente != null ->
+                "La transferencia aún no está confirmada. Se conservaron sus datos."
+            aviso != null -> aviso
             else -> mensaje(respuesta, "No se pudo confirmar la transferencia. Verifica su estado o vuelve a intentarlo.")
         }
     }

@@ -1,5 +1,7 @@
 package com.qori.app.ui.screens
 
+import androidx.compose.ui.res.stringResource
+import com.qori.app.R
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
@@ -35,14 +37,14 @@ fun LoginScreen(
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        Text(text = "Iniciar sesión")
+        Text(text = stringResource(R.string.ui_iniciar_sesion))
 
         Spacer(modifier = Modifier.height(24.dp))
 
         OutlinedTextField(
             value = correo,
             onValueChange = { correo = it },
-            label = { Text("Correo electrónico") },
+            label = { Text(stringResource(R.string.profile_email)) },
             keyboardOptions = KeyboardOptions(
                 keyboardType = KeyboardType.Email
             ),
@@ -55,7 +57,7 @@ fun LoginScreen(
         OutlinedTextField(
             value = contrasena,
             onValueChange = { contrasena = it },
-            label = { Text("Contraseña") },
+            label = { Text(stringResource(R.string.ui_contrasena)) },
             visualTransformation = PasswordVisualTransformation(),
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
@@ -71,7 +73,7 @@ fun LoginScreen(
                     contrasena.isNotBlank(),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text("Iniciar sesión")
+            Text(stringResource(R.string.ui_iniciar_sesion))
         }
 
 
@@ -81,7 +83,7 @@ fun LoginScreen(
             onClick = onRegistrarse,
             enabled = !autenticando
         ) {
-            Text("¿Aún no tienes cuenta? Regístrate")
+            Text(stringResource(R.string.ui_aun_no_tienes_cuenta_registrate))
         }
 
         // HU11 - Recuperar contraseña
@@ -89,7 +91,7 @@ fun LoginScreen(
             onClick = onOlvideContrasena,
             enabled = !autenticando
         ) {
-            Text("¿Olvidaste tu contraseña?")
+            Text(stringResource(R.string.ui_olvidaste_tu_contrasena))
         }
 
     }

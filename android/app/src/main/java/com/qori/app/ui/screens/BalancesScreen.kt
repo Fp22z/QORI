@@ -1,5 +1,8 @@
 package com.qori.app.ui.screens
 
+import com.qori.app.ui.mensajeQori
+import androidx.compose.ui.res.stringResource
+import com.qori.app.R
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -43,31 +46,31 @@ fun BalancesScreen(
         contentPadding = PaddingValues(20.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        item { TextButton(onClick = onBack) { Text("Volver") } }
+        item { TextButton(onClick = onBack) { Text(stringResource(R.string.profile_back)) } }
         item {
-            Text("Mis saldos", style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(R.string.ui_mis_saldos), style = MaterialTheme.typography.headlineSmall)
             Text(
-                "Registrado = saldo inicial + ingresos − gastos ± transferencias (solo confirmados). " +
-                    "Disponible = registrado − reservado en metas.",
+                stringResource(R.string.ui_registrado_saldo_inicial_ingresos_gastos_transfe) +
+                    stringResource(R.string.ui_disponible_registrado_reservado_en_metas),
                 style = MaterialTheme.typography.bodySmall
             )
         }
         val current = data
         when {
             error.isNotEmpty() -> item {
-                Text(error, color = MaterialTheme.colorScheme.error)
-                TextButton(onClick = { balancesViewModel.cargarSaldos(token) }) { Text("Reintentar") }
+                Text(mensajeQori(error), color = MaterialTheme.colorScheme.error)
+                TextButton(onClick = { balancesViewModel.cargarSaldos(token) }) { Text(stringResource(R.string.common_retry)) }
             }
             current == null -> item { CircularProgressIndicator() }
             current.accounts.isEmpty() -> item {
-                Text("Todavía no tienes cuentas. Crea una para ver tus saldos.")
+                Text(stringResource(R.string.ui_todavia_no_tienes_cuentas_crea_una_para_ver_tus))
             }
             else -> {
                 items(current.totals, key = { it.currency }) { total ->
                     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
                         Column(Modifier.fillMaxWidth().padding(16.dp)) {
                             Text(
-                                if (total.currency == "PEN") "Total en soles" else "Total en dólares",
+                                if (total.currency == "PEN") stringResource(R.string.ui_total_en_soles) else stringResource(R.string.ui_total_en_dolares),
                                 style = MaterialTheme.typography.titleMedium
                             )
                             Text(
@@ -75,24 +78,24 @@ fun BalancesScreen(
                                 style = MaterialTheme.typography.headlineSmall,
                                 fontWeight = FontWeight.Bold
                             )
-                            Text("Disponible", style = MaterialTheme.typography.bodySmall)
+                            Text(stringResource(R.string.ui_disponible), style = MaterialTheme.typography.bodySmall)
                             Spacer(Modifier.height(8.dp))
-                            BalanceRow("Registrado", balanceMoney(total.currency, total.registeredBalance))
-                            BalanceRow("Reservado en metas", balanceMoney(total.currency, total.reservedBalance))
+                            BalanceRow(stringResource(R.string.ui_registrado), balanceMoney(total.currency, total.registeredBalance))
+                            BalanceRow(stringResource(R.string.ui_reservado_en_metas), balanceMoney(total.currency, total.reservedBalance))
                         }
                     }
                 }
-                item { Text("Por cuenta", style = MaterialTheme.typography.titleMedium) }
+                item { Text(stringResource(R.string.ui_por_cuenta), style = MaterialTheme.typography.titleMedium) }
                 items(current.accounts, key = { it.id }) { account ->
                     OutlinedCard(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(14.dp)) {
                             Text(account.name, style = MaterialTheme.typography.titleMedium)
                             Text("${accountTypeName(account.type)} · ${account.currency}", style = MaterialTheme.typography.bodySmall)
                             Spacer(Modifier.height(6.dp))
-                            BalanceRow("Saldo inicial", balanceMoney(account.currency, account.openingBalance))
-                            BalanceRow("Registrado", balanceMoney(account.currency, account.registeredBalance))
-                            BalanceRow("Reservado", balanceMoney(account.currency, account.reservedBalance))
-                            BalanceRow("Disponible", balanceMoney(account.currency, account.availableBalance), bold = true)
+                            BalanceRow(stringResource(R.string.ui_saldo_inicial), balanceMoney(account.currency, account.openingBalance))
+                            BalanceRow(stringResource(R.string.ui_registrado), balanceMoney(account.currency, account.registeredBalance))
+                            BalanceRow(stringResource(R.string.ui_reservado_2), balanceMoney(account.currency, account.reservedBalance))
+                            BalanceRow(stringResource(R.string.ui_disponible), balanceMoney(account.currency, account.availableBalance), bold = true)
                         }
                     }
                 }
@@ -109,10 +112,11 @@ private fun BalanceRow(label: String, value: String, bold: Boolean = false) {
     }
 }
 
+@Composable
 private fun accountTypeName(type: String): String = when (type) {
-    "CASH" -> "Efectivo"
-    "BANK" -> "Banco"
-    "DIGITAL_WALLET" -> "Billetera digital"
+    "CASH" -> stringResource(R.string.ui_efectivo)
+    "BANK" -> stringResource(R.string.ui_banco)
+    "DIGITAL_WALLET" -> stringResource(R.string.ui_billetera_digital)
     else -> type
 }
 

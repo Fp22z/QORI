@@ -1,5 +1,17 @@
 package com.qori.app.navigation
 
+import androidx.compose.ui.res.stringResource
+import com.qori.app.R
+import com.qori.app.repository.AgendaRepository
+import com.qori.app.repository.AlertasRepository
+import com.qori.app.repository.ReportesRepository
+import com.qori.app.ui.screens.AlertasScreen
+import com.qori.app.ui.screens.ReportesScreen
+import com.qori.app.viewmodel.AlertasViewModel
+import com.qori.app.viewmodel.ReportesViewModel
+import com.qori.app.ui.screens.AgendaScreen
+import com.qori.app.viewmodel.AgendaViewModel
+import com.qori.app.ui.LocalMensajesQori
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
@@ -9,8 +21,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import android.content.res.Configuration
+import android.view.ContextThemeWrapper
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalResources
+import java.util.Locale
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -25,6 +45,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.qori.app.data.remote.RetrofitClient
 import com.qori.app.repository.AccountsRepository
 import com.qori.app.repository.BalancesRepository
+import com.qori.app.repository.GruposRepository
+import com.qori.app.repository.MetasRepository
+import com.qori.app.repository.ReservaMetaPendiente
 import com.qori.app.repository.CategoriesRepository
 import com.qori.app.repository.ConfirmacionesPendientes
 import com.qori.app.repository.CreateAccountRepository
@@ -47,6 +70,7 @@ import com.qori.app.ui.screens.ExpenseScreen
 import com.qori.app.ui.screens.HomeScreen
 import com.qori.app.data.model.PresupuestoResponse
 import com.qori.app.ui.screens.PlanificarScreen
+import com.qori.app.ui.screens.MetasScreen
 import com.qori.app.ui.screens.PresupuestosScreen
 import com.qori.app.ui.screens.CrearPresupuestoScreen
 import com.qori.app.ui.screens.IndicadoresDashboard
@@ -56,11 +80,14 @@ import com.qori.app.ui.screens.MovimientosScreen
 import com.qori.app.ui.screens.ProfileScreen
 import com.qori.app.ui.screens.RecoverPasswordScreen
 import com.qori.app.ui.screens.RegistroScreen
-import com.qori.app.ui.screens.SeccionPendienteScreen
+import com.qori.app.ui.screens.GruposScreen
 import com.qori.app.ui.screens.TransferScreen
 import com.qori.app.viewmodel.AccountsViewModel
 import com.qori.app.viewmodel.AuthViewModel
 import com.qori.app.viewmodel.BalancesViewModel
+import com.qori.app.viewmodel.GruposViewModel
+import com.qori.app.viewmodel.MetasViewModel
+import com.qori.app.viewmodel.ReservasMetaViewModel
 import com.qori.app.viewmodel.CategoriesViewModel
 import com.qori.app.viewmodel.ConfirmacionAnteriorViewModel
 import com.qori.app.viewmodel.CreateAccountViewModel
@@ -77,8 +104,50 @@ import com.qori.app.viewmodel.ProfileViewModel
 @Composable
 fun AppNavigation() {
     val contexto = LocalContext.current
-    val pantallaActual = remember { mutableStateOf(Pantalla.LOGIN) }
     val authViewModel: AuthViewModel = viewModel()
+    val preferencias = remember(contexto) {
+        contexto.getSharedPreferences("qori_preferencias", android.content.Context.MODE_PRIVATE)
+    }
+    var idiomaGuardado by remember { mutableStateOf(preferencias.getString("idioma", "es") ?: "es") }
+    val idioma = authViewModel.sesionActual?.idioma ?: idiomaGuardado
+    SideEffect {
+        if (idioma != idiomaGuardado) {
+            preferencias.edit().putString("idioma", idioma).apply()
+            idiomaGuardado = idioma
+        }
+    }
+    val configuracion = LocalConfiguration.current
+    val contextoIdioma = remember(contexto, configuracion, idioma) {
+        val local = Configuration(configuracion)
+        local.setLocale(Locale.forLanguageTag(idioma))
+        ContextThemeWrapper(contexto.createConfigurationContext(local), contexto.theme)
+    }
+    val recursos = contextoIdioma.resources
+    // Buscamos la traducción al mostrar el aviso, aunque haya llegado antes del cambio de idioma.
+    val mensajes = remember(contexto, configuracion, recursos, idioma) {
+        if (idioma == "es") emptyMap() else {
+            val espanol = Configuration(configuracion)
+            espanol.setLocale(Locale.forLanguageTag("es"))
+            val originales = contexto.createConfigurationContext(espanol).resources
+            originales.getStringArray(R.array.mensajes_qori)
+                .zip(recursos.getStringArray(R.array.mensajes_qori)).toMap()
+        }
+    }
+    CompositionLocalProvider(
+        LocalContext provides contextoIdioma,
+        LocalResources provides recursos,
+        LocalMensajesQori provides mensajes
+    ) {
+        NavegacionQori(authViewModel)
+    }
+}
+
+@Composable
+private fun NavegacionQori(authViewModel: AuthViewModel) {
+    val contexto = LocalContext.current
+    val recursos = LocalResources.current
+    val mensajes = LocalMensajesQori.current
+    val pantallaActual = remember { mutableStateOf(Pantalla.LOGIN) }
     val sesion = authViewModel.sesionActual
     val aviso = authViewModel.aviso
 
@@ -92,7 +161,7 @@ fun AppNavigation() {
                 else -> Unit
             }
             val duracion = if (aviso.breve) Toast.LENGTH_SHORT else Toast.LENGTH_LONG
-            Toast.makeText(contexto, aviso.mensaje, duracion).show()
+            Toast.makeText(contexto, mensajes[aviso.mensaje] ?: aviso.mensaje, duracion).show()
             authViewModel.consumirAviso()
         }
     }
@@ -109,7 +178,7 @@ fun AppNavigation() {
                 onBack = { pantallaActual.value = Pantalla.LOGIN },
                 onListo = {
                     pantallaActual.value = Pantalla.LOGIN
-                    Toast.makeText(contexto, "Contraseña actualizada. Inicia sesión.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(contexto, recursos.getString(R.string.ui_contrasena_actualizada_inicia_sesion), Toast.LENGTH_LONG).show()
                 }
             )
 
@@ -138,6 +207,7 @@ private fun PantallasPrivadas(
     pantallaActual: MutableState<Pantalla>
 ) {
     val contexto = LocalContext.current
+    val recursos = LocalResources.current
     val usuario = sesion.usuario
     val usuarioId = sesion.usuarioId
     val generacion = sesion.generacion
@@ -274,7 +344,7 @@ private fun PantallasPrivadas(
                             onSaved = {
                                 if (authViewModel.sesionVigente(generacion)) {
                                     navegar(Pantalla.CUENTAS)
-                                    Toast.makeText(contexto, "Cuenta creada", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(contexto, recursos.getString(R.string.ui_cuenta_creada), Toast.LENGTH_SHORT).show()
                                 }
                             },
                             createAccountViewModel = viewModel {
@@ -297,7 +367,7 @@ private fun PantallasPrivadas(
                                     onSaved = {
                                         if (authViewModel.sesionVigente(generacion)) {
                                             navegar(Pantalla.CUENTAS)
-                                            Toast.makeText(contexto, "Cuenta actualizada", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(contexto, recursos.getString(R.string.ui_cuenta_actualizada), Toast.LENGTH_SHORT).show()
                                         }
                                     },
                                     editAccountViewModel = editAccountViewModel
@@ -318,7 +388,7 @@ private fun PantallasPrivadas(
                                 onSaved = {
                                     if (authViewModel.sesionVigente(generacion)) {
                                         navegar(regresoMovimiento.value)
-                                        Toast.makeText(contexto, "Ingreso registrado", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(contexto, recursos.getString(R.string.ui_ingreso_registrado), Toast.LENGTH_SHORT).show()
                                     }
                                 },
                                 incomeViewModel = incomeViewModel
@@ -338,7 +408,7 @@ private fun PantallasPrivadas(
                                 onSaved = {
                                     if (authViewModel.sesionVigente(generacion)) {
                                         navegar(regresoMovimiento.value)
-                                        Toast.makeText(contexto, "Gasto registrado", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(contexto, recursos.getString(R.string.ui_gasto_registrado), Toast.LENGTH_SHORT).show()
                                     }
                                 },
                                 expenseViewModel = expenseViewModel
@@ -355,11 +425,8 @@ private fun PantallasPrivadas(
                             token = token,
                             correo = usuario.correo,
                             onBack = { navegar(Pantalla.INICIO) },
-                            onSaved = { nuevoNombre ->
-                                if (authViewModel.sesionVigente(generacion)) {
-                                    authViewModel.actualizarNombre(generacion, nuevoNombre)
-                                    Toast.makeText(contexto, "Perfil actualizado", Toast.LENGTH_SHORT).show()
-                                }
+                            onSaved = { nombre, idioma ->
+                                authViewModel.actualizarPerfil(generacion, nombre, idioma)
                             },
                             profileViewModel = viewModel { ProfileViewModel(ProfileRepository(apiPrivada)) }
                         )
@@ -389,7 +456,7 @@ private fun PantallasPrivadas(
                                 onSaved = {
                                     if (authViewModel.sesionVigente(generacion)) {
                                         navegar(Pantalla.MOVIMIENTOS)
-                                        Toast.makeText(contexto, "Transferencia confirmada", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(contexto, recursos.getString(R.string.ui_transferencia_confirmada), Toast.LENGTH_SHORT).show()
                                     }
                                 },
                                 modelo = modelo
@@ -411,7 +478,7 @@ private fun PantallasPrivadas(
                                     onSaved = {
                                         if (authViewModel.sesionVigente(generacion)) {
                                             navegar(Pantalla.MOVIMIENTOS)
-                                            Toast.makeText(contexto, "Movimiento corregido", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(contexto, recursos.getString(R.string.ui_movimiento_corregido), Toast.LENGTH_SHORT).show()
                                         }
                                     },
                                     modelo = modelo
@@ -420,7 +487,41 @@ private fun PantallasPrivadas(
                         }
 
                         Pantalla.PLANIFICAR -> PlanificarScreen(
-                            onPresupuestos = { navegar(Pantalla.PRESUPUESTOS) }
+                            onPresupuestos = { navegar(Pantalla.PRESUPUESTOS) },
+                            onMetas = { navegar(Pantalla.METAS) },
+                            onAgenda = { navegar(Pantalla.AGENDA) },
+                            onAlertas = { navegar(Pantalla.ALERTAS) },
+                            onReportes = { navegar(Pantalla.REPORTES) }
+                        )
+
+                        Pantalla.ALERTAS -> AlertasScreen(
+                            token = token,
+                            modelo = viewModel { AlertasViewModel(AlertasRepository(apiPrivada)) },
+                            volver = { navegar(Pantalla.PLANIFICAR) }
+                        )
+
+                        Pantalla.REPORTES -> ReportesScreen(
+                            token = token,
+                            modelo = viewModel { ReportesViewModel(ReportesRepository(apiPrivada)) },
+                            volver = { navegar(Pantalla.PLANIFICAR) }
+                        )
+
+                        Pantalla.AGENDA -> AgendaScreen(
+                            token = token,
+                            modelo = viewModel { AgendaViewModel(AgendaRepository(apiPrivada)) },
+                            volver = { navegar(Pantalla.PLANIFICAR) }
+                        )
+
+                        Pantalla.METAS -> MetasScreen(
+                            token = token,
+                            modelo = viewModel { MetasViewModel(MetasRepository(apiPrivada)) },
+                            reservas = viewModel {
+                                ReservasMetaViewModel(
+                                    MetasRepository(apiPrivada),
+                                    ReservaMetaPendiente(contexto.noBackupFilesDir, usuarioId)
+                                )
+                            },
+                            volver = { navegar(Pantalla.PLANIFICAR) }
                         )
 
                         Pantalla.PRESUPUESTOS -> {
@@ -460,8 +561,9 @@ private fun PantallasPrivadas(
                                     onBack = volver,
                                     onGuardado = {
                                         if (authViewModel.sesionVigente(generacion)) {
+                                            presupuestosViewModel.cargar(token)
                                             volver()
-                                            val mensaje = if (edicion) "Presupuesto actualizado" else "Presupuesto creado"
+                                            val mensaje = recursos.getString(if (edicion) R.string.ui_presupuesto_actualizado else R.string.ui_presupuesto_creado)
                                             Toast.makeText(contexto, mensaje, Toast.LENGTH_SHORT).show()
                                         }
                                     }
@@ -469,9 +571,10 @@ private fun PantallasPrivadas(
                             }
                         }
 
-                        Pantalla.GRUPOS -> SeccionPendienteScreen(
-                            titulo = "Grupos",
-                            descripcion = "Los grupos y gastos compartidos estarán disponibles más adelante."
+                        Pantalla.GRUPOS -> GruposScreen(
+                            token = token,
+                            modelo = viewModel { GruposViewModel(GruposRepository(apiPrivada)) },
+                            volverInicio = { navegar(Pantalla.INICIO) }
                         )
 
                         Pantalla.INICIO,

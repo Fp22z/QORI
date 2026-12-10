@@ -1,5 +1,8 @@
 package com.qori.app.ui.screens
 
+import com.qori.app.ui.mensajeQori
+import androidx.compose.ui.res.stringResource
+import com.qori.app.R
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -54,17 +57,17 @@ fun RecoverPasswordScreen(onBack: () -> Unit, onListo: () -> Unit) {
             .verticalScroll(rememberScrollState()).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text("Recuperar contraseña", style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(R.string.ui_recuperar_contrasena), style = MaterialTheme.typography.headlineSmall)
         Spacer(Modifier.height(8.dp))
-        Text(if (paso == 1) "Paso 1 de 2: te enviaremos un código a tu correo."
-             else "Paso 2 de 2: escribe el código y tu nueva contraseña.")
+        Text(if (paso == 1) stringResource(R.string.ui_paso_1_de_2_te_enviaremos_un_codigo_a_tu_correo)
+             else stringResource(R.string.ui_paso_2_de_2_escribe_el_codigo_y_tu_nueva_contras))
         Spacer(Modifier.height(24.dp))
 
         if (paso == 1) {
             OutlinedTextField(
                 value = correo,
                 onValueChange = { correo = it },
-                label = { Text("Correo electrónico") },
+                label = { Text(stringResource(R.string.profile_email)) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                 singleLine = true,
                 enabled = !cargando,
@@ -72,13 +75,13 @@ fun RecoverPasswordScreen(onBack: () -> Unit, onListo: () -> Unit) {
             )
         } else {
             if (aviso.isNotEmpty()) {
-                Text(aviso, style = MaterialTheme.typography.bodySmall)
+                Text(mensajeQori(aviso), style = MaterialTheme.typography.bodySmall)
                 Spacer(Modifier.height(12.dp))
             }
             OutlinedTextField(
                 value = codigo,
                 onValueChange = { codigo = it.filter { c -> c.isDigit() }.take(10) },
-                label = { Text("Código") },
+                label = { Text(stringResource(R.string.ui_codigo)) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 singleLine = true,
                 enabled = !cargando,
@@ -88,7 +91,7 @@ fun RecoverPasswordScreen(onBack: () -> Unit, onListo: () -> Unit) {
             OutlinedTextField(
                 value = nueva,
                 onValueChange = { nueva = it },
-                label = { Text("Nueva contraseña") },
+                label = { Text(stringResource(R.string.ui_nueva_contrasena)) },
                 visualTransformation = PasswordVisualTransformation(),
                 singleLine = true,
                 enabled = !cargando,
@@ -98,7 +101,7 @@ fun RecoverPasswordScreen(onBack: () -> Unit, onListo: () -> Unit) {
             OutlinedTextField(
                 value = confirmar,
                 onValueChange = { confirmar = it },
-                label = { Text("Confirmar contraseña") },
+                label = { Text(stringResource(R.string.ui_confirmar_contrasena)) },
                 visualTransformation = PasswordVisualTransformation(),
                 singleLine = true,
                 enabled = !cargando,
@@ -108,7 +111,7 @@ fun RecoverPasswordScreen(onBack: () -> Unit, onListo: () -> Unit) {
 
         if (error.isNotEmpty()) {
             Spacer(Modifier.height(12.dp))
-            Text(error, color = MaterialTheme.colorScheme.error)
+            Text(mensajeQori(error), color = MaterialTheme.colorScheme.error)
         }
         Spacer(Modifier.height(24.dp))
         Button(
@@ -123,14 +126,14 @@ fun RecoverPasswordScreen(onBack: () -> Unit, onListo: () -> Unit) {
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(when {
-                cargando -> "Enviando…"
-                paso == 1 -> "Enviar código"
-                else -> "Cambiar contraseña"
+                cargando -> stringResource(R.string.ui_enviando)
+                paso == 1 -> stringResource(R.string.ui_enviar_codigo)
+                else -> stringResource(R.string.ui_cambiar_contrasena)
             })
         }
         if (paso == 2) {
-            TextButton(onClick = { recoveryViewModel.reenviarCodigo() }, enabled = !cargando) { Text("Reenviar código") }
+            TextButton(onClick = { recoveryViewModel.reenviarCodigo() }, enabled = !cargando) { Text(stringResource(R.string.ui_reenviar_codigo)) }
         }
-        TextButton(onClick = onBack, enabled = !cargando) { Text("Volver al inicio de sesión") }
+        TextButton(onClick = onBack, enabled = !cargando) { Text(stringResource(R.string.ui_volver_al_inicio_de_sesion)) }
     }
 }

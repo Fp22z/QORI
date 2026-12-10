@@ -7,7 +7,8 @@ load_dotenv()
 
 DATABASE_URL = os.getenv("DATABASE_URL")
 
-engine = create_engine(DATABASE_URL)
+# Comprobamos la conexión antes de reutilizarla por si Supabase ya la cerró.
+engine = create_engine(DATABASE_URL, pool_pre_ping=True)
 
 
 def probar_conexion():

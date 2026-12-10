@@ -8,8 +8,11 @@ data class FiltrosHistorial(
     val tipo: String? = null,
     val cuentaId: String? = null,
     val desde: LocalDate? = null,
-    val hasta: LocalDate? = null
+    val hasta: LocalDate? = null,
+    val categoriaId: String? = null
 )
+
+data class CategoriaHistorial(val id: String, val name: String, val type: String)
 
 data class CuentaHistorial(val id: String, val name: String, val currency: String)
 
@@ -34,5 +37,6 @@ data class CursorHistorial(@SerializedName("occurred_on") val occurredOn: String
 data class HistorialResponse(
     val items: List<MovimientoHistorial?>?,
     @SerializedName("next_cursor") val nextCursor: CursorHistorial?,
-    val accounts: List<CuentaHistorial?>?
+    val accounts: List<CuentaHistorial?>?,
+    val categories: List<CategoriaHistorial>? = null
 )

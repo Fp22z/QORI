@@ -1,5 +1,8 @@
 package com.qori.app.ui.screens
 
+import androidx.compose.ui.res.stringResource
+import com.qori.app.R
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -65,7 +68,7 @@ fun HomeScreen(
                     onDismissRequest = { mostrarMenu = false }
                 ) {
                     DropdownMenuItem(
-                        text = { Text("Mi perfil") },
+                        text = { Text(stringResource(R.string.profile_title)) },
                         enabled = accionesHabilitadas,
                         onClick = {
                             mostrarMenu = false
@@ -74,7 +77,7 @@ fun HomeScreen(
                     )
 
                     DropdownMenuItem(
-                        text = { Text("Cerrar sesión") },
+                        text = { Text(stringResource(R.string.home_logout)) },
                         enabled = accionesHabilitadas,
                         onClick = {
                             mostrarMenu = false
@@ -88,30 +91,30 @@ fun HomeScreen(
         Spacer(modifier = Modifier.height(40.dp))
 
         Text(
-            text = "¡Bienvenido a QORI!",
+            text = stringResource(R.string.home_welcome),
             style = MaterialTheme.typography.headlineSmall
         )
 
         Spacer(modifier = Modifier.height(24.dp))
 
         Text(
-            text = "Información de mi cuenta",
+            text = stringResource(R.string.home_details),
             fontWeight = FontWeight.Bold
         )
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        Text(text = "Nombre: $nombre")
+        Text(text = stringResource(R.string.home_name, nombre))
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        Text(text = "Correo: $correo")
+        Text(text = stringResource(R.string.home_email, correo))
         Spacer(modifier = Modifier.height(24.dp))
-        Button(onClick = onOpenAccounts, enabled = accionesHabilitadas) { Text("Mis cuentas") }
+        Button(onClick = onOpenAccounts, enabled = accionesHabilitadas) { Text(stringResource(R.string.home_accounts)) }
         Spacer(modifier = Modifier.height(8.dp))
-        Button(onClick = onOpenExpense, enabled = accionesHabilitadas) { Text("Registrar gasto") }
+        Button(onClick = onOpenExpense, enabled = accionesHabilitadas) { Text(stringResource(R.string.home_expense)) }
         Spacer(modifier = Modifier.height(8.dp))
-        OutlinedButton(onClick = onOpenBalances, enabled = accionesHabilitadas) { Text("Ver saldos") }
+        OutlinedButton(onClick = onOpenBalances, enabled = accionesHabilitadas) { Text(stringResource(R.string.home_balances)) }
         indicadores()
     }
 }

@@ -19,11 +19,11 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.io.IOException
-import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
 
+// "HU 9 aquí empieza"
 class ExpenseViewModel(
     private val confirmaciones: ConfirmacionesPendientes,
     private val anterior: ConfirmacionAnteriorViewModel,
@@ -40,6 +40,13 @@ class ExpenseViewModel(
 
     var loadError by mutableStateOf("")
         private set
+
+    var errorImporte by mutableStateOf<String?>(null)
+        private set
+
+    fun limpiarErrorImporte() {
+        errorImporte = null
+    }
 
     var error by mutableStateOf("")
         private set
@@ -135,7 +142,7 @@ class ExpenseViewModel(
             it.id == accountId
         }
 
-        val normalizedAmount = amount.trim().replace(',', '.')
+        val normalizedAmount = normalizarImporteMovimiento(amount)
 
         val selectedDate = runCatching {
             LocalDate.parse(date)
@@ -145,16 +152,6 @@ class ExpenseViewModel(
             runCatching {
                 LocalDate.parse(it.openingOn)
             }.getOrNull()
-        }
-
-        val validAmount = normalizedAmount.matches(
-            Regex("[0-9]{1,17}([.][0-9]{1,2})?")
-        )
-
-        val amountValue = if (validAmount) {
-            normalizedAmount.toBigDecimalOrNull()
-        } else {
-            null
         }
 
         val today = LocalDate.now(ZoneId.of("America/Lima"))
@@ -178,17 +175,15 @@ class ExpenseViewModel(
             selectedDate < openingDate ->
                 "El gasto no puede ser anterior a la apertura de la cuenta."
 
-            amountValue == null ||
-                    amountValue <= BigDecimal.ZERO ->
-                "Ingresa un importe positivo con hasta dos decimales."
-
             else -> ""
         }
 
-        if (error.isNotEmpty()) return
+        errorImporte = errorImporteMovimiento(normalizedAmount)
+        if (error.isNotEmpty() || errorImporte != null) return
 
+        val amountValue = normalizedAmount.toBigDecimal()
         val availableBalance = account!!.availableBalance.toBigDecimal()
-        if (amountValue!! > availableBalance) {
+        if (amountValue > availableBalance) {
             error = "Saldo insuficiente. Disponible: " +
                     "${account.currency} ${availableBalance}"
             return

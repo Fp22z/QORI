@@ -10,6 +10,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from starlette.concurrency import run_in_threadpool
 
 from database import engine
+from services.saldos import SALDO_DISPONIBLE_SQL, SALDO_RESERVADO_SQL
 from routers.auth import obtener_usuario
 from routers.session import require_user_id
 
@@ -89,27 +90,11 @@ class AccountResponse(BaseModel):
 def list_accounts(user_id: UUID = Depends(require_user_id)):
     try:
         with engine.connect() as connection:
-            rows = connection.execute(text("""
+            rows = connection.execute(text(f"""
                 SELECT a.id, a.name, a.currency, a.opening_on,
-                       a.opening_balance + COALESCE(m.net, 0) + COALESCE(t.net, 0)
-                           - COALESCE(r.reserved, 0) AS available_balance,
-                       COALESCE(r.reserved, 0) AS reserved_balance
+                       ({SALDO_DISPONIBLE_SQL}) AS available_balance,
+                       ({SALDO_RESERVADO_SQL}) AS reserved_balance
                 FROM qori.accounts a
-                LEFT JOIN LATERAL (
-                    SELECT SUM(CASE WHEN type = 'INCOME' THEN amount ELSE -amount END) AS net
-                    FROM qori.transactions
-                    WHERE user_id = a.user_id AND account_id = a.id AND status = 'CONFIRMED'
-                ) m ON TRUE
-                LEFT JOIN LATERAL (
-                    SELECT SUM(CASE WHEN to_account_id = a.id THEN amount ELSE -amount END) AS net
-                    FROM qori.internal_transfers
-                    WHERE user_id = a.user_id AND status = 'CONFIRMED'
-                      AND (from_account_id = a.id OR to_account_id = a.id)
-                ) t ON TRUE
-                LEFT JOIN LATERAL (
-                    SELECT SUM(amount) AS reserved FROM qori.goal_reservations
-                    WHERE account_id = a.id AND status = 'ACTIVE'
-                ) r ON TRUE
                 WHERE a.user_id = :user_id AND a.status = 'ACTIVE'
                 ORDER BY a.name, a.id
             """), {"user_id": user_id}).mappings()

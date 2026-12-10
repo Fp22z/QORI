@@ -1,5 +1,6 @@
 package com.qori.app.repository
 
+import com.qori.app.data.model.CategoriaHistorial
 import com.qori.app.data.model.CuentaHistorial
 import com.qori.app.data.model.CursorHistorial
 import com.qori.app.data.model.FiltrosHistorial
@@ -14,7 +15,8 @@ internal class HistorialRepository(private val apiService: ApiService) {
     data class Pagina(
         val movimientos: List<MovimientoHistorial>,
         val siguiente: CursorHistorial?,
-        val cuentas: List<CuentaHistorial>?
+        val cuentas: List<CuentaHistorial>?,
+        val categorias: List<CategoriaHistorial>?
     )
 
     suspend fun anular(token: String, id: String) {
@@ -36,7 +38,8 @@ internal class HistorialRepository(private val apiService: ApiService) {
             )
         } else {
             apiService.listMovements(
-                token, filtros.tipo, filtros.cuentaId, desde, hasta, cursor?.occurredOn, cursor?.id, cursor == null
+                token, filtros.tipo, filtros.cuentaId, desde, hasta, cursor?.occurredOn, cursor?.id,
+                cursor == null, filtros.categoriaId, true.takeIf { cursor == null }
             )
         }
         if (!respuesta.isSuccessful) throw HttpException(respuesta)
@@ -67,7 +70,7 @@ internal class HistorialRepository(private val apiService: ApiService) {
             val ultimo = requireNotNull(movimientos.lastOrNull())
             require(siguiente == CursorHistorial(ultimo.occurredOn, ultimo.id) && siguiente != cursor)
         }
-        return Pagina(movimientos, datos.nextCursor, cuentas)
+        return Pagina(movimientos, datos.nextCursor, cuentas, datos.categories)
     }
 
     private fun validarCuenta(cuenta: CuentaHistorial) {

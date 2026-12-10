@@ -9,6 +9,7 @@ import com.qori.app.data.remote.ApiService
 import com.qori.app.data.remote.RetrofitClient
 import retrofit2.Response
 
+// "HU 9 aquí empieza"
 class ExpenseRepository(
     private val apiService: ApiService = RetrofitClient.apiService
 ) {

@@ -1,5 +1,8 @@
 package com.qori.app.ui.screens
 
+import com.qori.app.ui.mensajeQori
+import androidx.compose.ui.res.stringResource
+import com.qori.app.R
 import android.app.DatePickerDialog
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
@@ -72,19 +75,19 @@ fun IncomeScreen(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Text(
-            "Registrar ingreso",
+            stringResource(R.string.ui_registrar_ingreso),
             style = MaterialTheme.typography.headlineSmall
         )
 
         when {
             loadError.isNotEmpty() -> {
                 Text(
-                    loadError,
+                    mensajeQori(loadError),
                     color = MaterialTheme.colorScheme.error
                 )
 
                 if (error.isNotEmpty() && pendingRetry) {
-                    Text(error, color = MaterialTheme.colorScheme.error)
+                    Text(mensajeQori(error), color = MaterialTheme.colorScheme.error)
                 }
                 TextButton(
                     enabled = !ocupado,
@@ -92,7 +95,7 @@ fun IncomeScreen(
                         incomeViewModel.cargarDatos(token)
                     }
                 ) {
-                    Text("Reintentar")
+                    Text(stringResource(R.string.common_retry))
                 }
             }
 
@@ -101,18 +104,18 @@ fun IncomeScreen(
             }
 
             accounts.isEmpty() && !pendingRetry -> {
-                Text("Agrega una cuenta antes de registrar un ingreso.")
+                Text(stringResource(R.string.ui_agrega_una_cuenta_antes_de_registrar_un_ingreso))
             }
 
             categories.isEmpty() && !pendingRetry -> {
-                Text("Todavía no hay categorías de ingreso disponibles.")
+                Text(stringResource(R.string.ui_todavia_no_hay_categorias_de_ingreso_disponibles))
             }
 
             else -> {
                 val editable = !ocupado && !pendingRetry
 
                 AccountSelector(
-                    label = "Cuenta",
+                    label = stringResource(R.string.ui_cuenta),
                     value = pendiente?.accountId ?: accountId,
                     options = accounts.associate {
                         it.id to "${it.name} · ${it.currency}"
@@ -122,7 +125,7 @@ fun IncomeScreen(
                 )
 
                 AccountSelector(
-                    label = "Categoría de ingreso",
+                    label = stringResource(R.string.ui_categoria_de_ingreso),
                     value = pendiente?.categoryId ?: categoryId,
                     options = categories.associate {
                         it.id to it.name
@@ -132,7 +135,7 @@ fun IncomeScreen(
                 )
 
                 Text(
-                    "Fecha del ingreso",
+                    stringResource(R.string.ui_fecha_del_ingreso),
                     style = MaterialTheme.typography.labelMedium
                 )
 
@@ -170,7 +173,7 @@ fun IncomeScreen(
                     modifier = Modifier.fillMaxWidth(),
                     enabled = editable,
                     singleLine = true,
-                    label = { Text("Importe") },
+                    label = { Text(stringResource(R.string.ui_importe)) },
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Decimal
                     )
@@ -178,7 +181,7 @@ fun IncomeScreen(
 
                 if (error.isNotEmpty()) {
                     Text(
-                        error,
+                        mensajeQori(error),
                         color = MaterialTheme.colorScheme.error
                     )
                 }
@@ -198,9 +201,9 @@ fun IncomeScreen(
                 ) {
                     Text(
                         when {
-                            saving -> "Guardando…"
-                            pendingRetry -> "Reintentar confirmación"
-                            else -> "Confirmar ingreso"
+                            saving -> stringResource(R.string.profile_saving)
+                            pendingRetry -> stringResource(R.string.ui_reintentar_confirmacion)
+                            else -> stringResource(R.string.ui_confirmar_ingreso)
                         }
                     )
                 }
@@ -213,7 +216,7 @@ fun IncomeScreen(
                 enabled = !ocupado && !cargandoFormulario,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text(if (verificando) "Verificando…" else "Verificar estado")
+                Text(if (verificando) stringResource(R.string.ui_verificando) else stringResource(R.string.ui_verificar_estado))
             }
         }
 
@@ -221,7 +224,7 @@ fun IncomeScreen(
             enabled = !ocupado,
             onClick = onBack
         ) {
-            Text("Volver")
+            Text(stringResource(R.string.profile_back))
         }
     }
 }

@@ -9,6 +9,9 @@ import com.qori.app.data.model.AccountResponse
 import com.qori.app.data.model.CategoryResponse
 import com.qori.app.data.model.CrearPresupuestoRequest
 import com.qori.app.data.model.EditarPresupuestoRequest
+import com.qori.app.data.model.EjecucionPresupuestoResponse
+import com.qori.app.data.remote.mensajeErrorRed
+import com.qori.app.data.remote.MENSAJE_SIN_CONEXION
 import com.qori.app.data.model.PresupuestoResponse
 import com.qori.app.repository.PresupuestosRepository
 import com.qori.app.repository.mensajeLimitePresupuestario
@@ -65,9 +68,19 @@ internal class PresupuestosViewModel(
     var errorRestauracion by mutableStateOf<String?>(null)
         private set
 
+    var ejecucion by mutableStateOf<EjecucionPresupuestoResponse?>(null)
+        private set
+    var errorEjecucion by mutableStateOf<String?>(null)
+        private set
+    private var consultaEjecucion: Job? = null
+
     private var consulta: Job? = null
     private var consultaCategorias: Job? = null
     private var consultaCuentas: Job? = null
+
+    fun cargarSiHaceFalta(token: String) {
+        if (presupuestos == null && consulta?.isActive != true) cargar(token)
+    }
 
     fun cargar(token: String) {
         consulta?.cancel()
@@ -86,6 +99,40 @@ internal class PresupuestosViewModel(
                 errorLista = mensaje(e, "No se pudieron consultar los presupuestos.")
             }
         }
+    }
+
+    // "HU 23 aquí empieza"
+    fun cargarEjecucion(token: String, presupuesto: PresupuestoResponse) {
+        cerrarEjecucion()
+        consultaEjecucion = viewModelScope.launch {
+            try {
+                val resumen = repositorio.consultarEjecucion(token, presupuesto.id)
+                require(resumen.moneda == presupuesto.moneda)
+                require(resumen.limite.signum() >= 0 && resumen.ejecutado.signum() >= 0)
+                require(resumen.restante.compareTo(resumen.limite - resumen.ejecutado) == 0)
+                require(resumen.porcentaje.signum() >= 0)
+                ensureActive()
+                ejecucion = resumen
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                ensureActive()
+                val aviso = "No se pudo consultar la ejecución del presupuesto."
+                errorEjecucion = when (e) {
+                    is HttpException -> if (e.code() == 404) "El presupuesto ya no está disponible."
+                    else mensajeErrorRed(e.code(), aviso)
+                    is IOException -> MENSAJE_SIN_CONEXION
+                    else -> aviso
+                }
+            }
+        }
+    }
+
+    fun cerrarEjecucion() {
+        consultaEjecucion?.cancel()
+        consultaEjecucion = null
+        ejecucion = null
+        errorEjecucion = null
     }
 
     fun cargarCategorias(token: String) {
@@ -130,7 +177,8 @@ internal class PresupuestosViewModel(
         mesTexto: String,
         moneda: String,
         importe: String,
-        cuentaId: String? = null
+        cuentaId: String? = null,
+        general: Boolean = false
     ) {
         if (guardando || guardado) return
 
@@ -141,7 +189,7 @@ internal class PresupuestosViewModel(
         val cuenta = cuentas?.firstOrNull { it.id == cuentaId }
         val limite = importePresupuesto(importe)
         errorFormulario = when {
-            categoriaId == null || categorias?.any { it.id == categoriaId } != true ->
+            !general && categorias?.any { it.id == categoriaId } != true ->
                 "Selecciona una categoría de gasto activa."
             mes == null || mes.year !in 1..9999 -> "Ingresa un mes válido en formato AAAA-MM."
             moneda !in listOf("PEN", "USD") -> "Selecciona PEN o USD."
@@ -150,9 +198,11 @@ internal class PresupuestosViewModel(
             limite == null -> "Ingresa un límite positivo con hasta dos decimales."
             else -> null
         }
-        if (errorFormulario != null || categoriaId == null || mes == null || limite == null) return
+        if (errorFormulario != null || mes == null || limite == null) return
 
-        val solicitud = CrearPresupuestoRequest(categoriaId, mes.atDay(1).toString(), moneda, limite.toPlainString(), cuentaId)
+        val solicitud = CrearPresupuestoRequest(
+            categoriaId, mes.atDay(1).toString(), moneda, limite.toPlainString(), cuentaId, true.takeIf { general }
+        )
         guardando = true
         viewModelScope.launch {
             try {
@@ -358,7 +408,8 @@ private val localePresupuesto = Locale.forLanguageTag("es-PE")
 private val formatoMesPresupuesto = DateTimeFormatter.ofPattern("MMMM 'de' uuuu", localePresupuesto)
 private val formatoImportePresupuesto = Regex("[0-9]{1,17}([.][0-9]{1,2})?")
 
-internal fun nombreMesPresupuesto(mes: YearMonth): String = mes.format(formatoMesPresupuesto)
+internal fun nombreMesPresupuesto(mes: YearMonth, idioma: Locale = localePresupuesto): String =
+    mes.format(if (idioma.language == "en") DateTimeFormatter.ofPattern("MMMM uuuu", idioma) else formatoMesPresupuesto)
 
 internal fun desplazarMesPresupuesto(mes: YearMonth, pasos: Long): YearMonth {
     val destino = mes.plusMonths(pasos)
@@ -375,13 +426,20 @@ internal fun resumenPresupuesto(
     categoria: String?,
     mes: YearMonth,
     porCuenta: Boolean,
-    cuenta: String?
+    cuenta: String?,
+    idioma: Locale = localePresupuesto
 ): String {
     val limite = importePresupuesto(importe)
     if (categoria == null || moneda == null || limite == null || (porCuenta && cuenta == null)) {
-        return "Completa el formulario para ver el límite y dónde se aplicará."
+        return if (idioma.language == "en") "Fill out the form to see the limit and where it applies."
+        else "Completa el formulario para ver el límite y dónde se aplicará."
     }
     val simbolo = if (moneda == "PEN") "S/" else "US\$"
+    if (idioma.language == "en") {
+        val destino = if (porCuenta) cuenta else "all accounts in that currency"
+        return "Limit of $simbolo ${limite.setScale(2, RoundingMode.UNNECESSARY).toPlainString()} " +
+            "for $categoria in ${nombreMesPresupuesto(mes, idioma)}, applied to $destino."
+    }
     val destino = if (porCuenta) cuenta else "todas las cuentas de esa moneda"
     return "Límite de $simbolo ${limite.setScale(2, RoundingMode.UNNECESSARY).toPlainString()} " +
         "para $categoria en ${nombreMesPresupuesto(mes)}, aplicado a $destino."

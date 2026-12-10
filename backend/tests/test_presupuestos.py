@@ -89,7 +89,13 @@ class PresupuestosTest(MovimientosConDatos):
         try:
             return super().execute(sentencia, params)
         except sqlite3.IntegrityError as error:
-            indice = "budgets_category_by_account" if "budgets.account_id" in str(error) else "budgets_category_all_accounts"
+            columnas = str(error)
+            if "budgets.account_id" in columnas:
+                indice = "budgets_category_by_account"
+            elif "budgets.category_id" in columnas:
+                indice = "budgets_category_all_accounts"
+            else:
+                indice = "budgets_general"
             diagnostico = SimpleNamespace(diag=SimpleNamespace(constraint_name=indice))
             raise IntegrityError(str(sentencia), params, diagnostico) from error
 
@@ -122,6 +128,15 @@ class PresupuestosTest(MovimientosConDatos):
         self.assertEqual(self.saldo(), saldo)
         self.assertEqual(self.sql.execute("SELECT count(*) FROM transactions").fetchone()[0], movimientos)
         self.assertEqual(self.sql.execute("SELECT DISTINCT alert_threshold_percent FROM budgets").fetchone()[0], 100)
+
+    def test_hu21_crea_el_presupuesto_mensual_sin_categoria_una_vez_por_moneda(self):
+        pen = self.crear(general=True, category_id=None)
+        usd = self.crear(general=True, category_id=None, currency="USD")
+        self.assertEqual((pen.status_code, usd.status_code), (201, 201))
+        self.assertIsNone(pen.json()["category_id"])
+        self.assertIsNone(pen.json()["account_id"])
+        self.assertEqual(pen.json()["month_start"], "2026-12-01")
+        self.assertEqual(self.crear(general=True, category_id=None).status_code, 409)
 
     def test_rechaza_importes_periodos_monedas_y_campos_invalidos(self):
         for cambio in ({"amount": "0"}, {"amount": "-3"}, {"amount": "12.345"},
