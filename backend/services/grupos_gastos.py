@@ -9,6 +9,7 @@ from services.movimientos_confirmados import (
 
 
 # "HU 29 aquí empieza"
+# Calcula cuotas manuales o reparte el importe equitativamente en centavos.
 def calcular_cuotas(datos):
     ordenadas = sorted(datos.cuotas, key=lambda cuota: cuota.participante_id)
     if datos.modo == "MANUAL":
@@ -21,6 +22,7 @@ def calcular_cuotas(datos):
     ]
 
 
+# Registra el gasto personal y sus cuotas asignadas a los miembros del grupo.
 def registrar_gasto_grupal(conexion, grupo, usuario, datos):
     acceso = acceso_grupo(conexion, grupo, usuario, escritura=True)
     cuotas = calcular_cuotas(datos)
@@ -61,6 +63,7 @@ def registrar_gasto_grupal(conexion, grupo, usuario, datos):
     return {"id": gasto}
 
 
+# Agrupa los gastos confirmados del grupo junto con sus cuotas y participantes.
 def listar_gastos(conexion, grupo):
     filas = conexion.execute(text("""
         SELECT g.id, g.description AS descripcion, g.paid_by_member_id AS pagador_id,

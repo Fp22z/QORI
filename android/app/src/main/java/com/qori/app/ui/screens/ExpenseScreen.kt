@@ -25,6 +25,7 @@ import java.util.Locale
 
 @Composable
 // "HU 9 aquí empieza"
+// Compone la pantalla de gastos con el estado disponible y conecta las acciones del usuario.
 fun ExpenseScreen(
     token: String,
     onBack: () -> Unit,
@@ -251,6 +252,7 @@ fun ExpenseScreen(
     }
 }
 
+// Formatea el importe del gasto según su moneda.
 private fun expenseMoney(
     currency: String,
     value: BigDecimal

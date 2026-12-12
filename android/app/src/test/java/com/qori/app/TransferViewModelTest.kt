@@ -31,6 +31,7 @@ import java.io.IOException
 import java.util.concurrent.CopyOnWriteArrayList
 
 class TransferViewModelTest {
+    // Verifica el comportamiento: pérdida de respuesta se recupera por get sin reenvíar y sin cruzar sesiónes.
     @Test
     fun perdidaDeRespuestaSeRecuperaPorGetSinReenviarYSinCruzarSesiones() = runBlocking {
         val red = Escenario(this)
@@ -62,6 +63,7 @@ class TransferViewModelTest {
         assertNull(almacenA.guardada)
     }
 
+    // Verifica el comportamiento: reintento usa solicitud original y bloquea pulsaciones.
     @Test
     fun reintentoUsaSolicitudOriginalYBloqueaPulsaciones() = runBlocking {
         val red = Escenario(this)
@@ -82,6 +84,7 @@ class TransferViewModelTest {
         assertTrue(modelo.guardado)
     }
 
+    // Verifica el comportamiento: rechazo definitivo inicial libera el borrador para una nueva operacion.
     @Test
     fun rechazoDefinitivoInicialLiberaElBorradorParaUnaNuevaOperacion() = runBlocking {
         val red = Escenario(this)
@@ -101,6 +104,7 @@ class TransferViewModelTest {
         assertFalse(red.enviadas[0].requestId == red.enviadas[1].requestId)
     }
 
+    // Verifica el comportamiento: consultar y salir no crea PENdiente y valida moneda cuentas e importe.
     @Test
     fun consultarYSalirNoCreaPendienteYValidaMonedaCuentasEImporte() = runBlocking {
         val red = Escenario(this)
@@ -119,6 +123,7 @@ class TransferViewModelTest {
         assertTrue(red.enviadas.isEmpty())
     }
 
+    // Verifica el comportamiento: historial de transferencias conserva origen destino y no ofrece edición.
     @Test
     fun historialDeTransferenciasConservaOrigenDestinoYNoOfreceEdicion() = runBlocking {
         val red = Escenario(this)
@@ -134,13 +139,16 @@ class TransferViewModelTest {
 
     private class Almacen : TransferPendingStore {
         var guardada: TransferRequest? = null
+        // Devuelve la confirmación guardada por el almacén simulado.
         override suspend fun leer() = guardada
+        // Prepara la solicitud pendiente para el escenario de reintento.
         override suspend fun preparar(solicitud: TransferRequest): Pair<TransferRequest, Boolean> {
             val anterior = guardada
             if (anterior != null) return anterior to false
             guardada = solicitud
             return solicitud to true
         }
+        // Resuelve la operación pendiente en el almacén simulado.
         override suspend fun resolver(requestId: String): Boolean {
             if (guardada?.requestId != requestId) return false
             guardada = null
@@ -154,6 +162,7 @@ class TransferViewModelTest {
         @Volatile var perderRespuesta = false
         @Volatile var codigo = 201
 
+        // Prepara o comprueba el escenario de prueba para cuenta.
         private fun cuenta(id: String, moneda: String) = """{"id":"$id","name":"Cuenta","currency":"$moneda",
             "opening_on":"2020-01-01","available_balance":"50.00","reserved_balance":"0.00"}"""
 
@@ -185,7 +194,9 @@ class TransferViewModelTest {
 
         val api = Retrofit.Builder().baseUrl("https://qori.invalid/").client(cliente)
             .addConverterFactory(GsonConverterFactory.create()).build().create(ApiService::class.java)
+        // Crea el modelo de vista con las dependencias simuladas de la prueba.
         fun modelo(almacen: Almacen) = TransferViewModel(TransferRepository(api), almacen, alcance)
+        // Espera a que termine el trabajo asíncrono y se publique el estado que comprueba la prueba.
         suspend fun esperar() {
             val trabajos = alcance.coroutineContext.job.children.toList()
             withTimeout(5_000) { trabajos.joinAll() }

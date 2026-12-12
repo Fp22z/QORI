@@ -65,6 +65,7 @@ import java.time.YearMonth
 import java.time.ZoneId
 import java.util.Locale
 
+// Presenta accesos a presupuestos, metas, agenda, alertas y reportes.
 @Composable
 internal fun PlanificarScreen(
     onPresupuestos: () -> Unit,
@@ -87,6 +88,7 @@ internal fun PlanificarScreen(
     }
 }
 
+// Compone la pantalla de presupuestos con el estado disponible y conecta las acciones del usuario.
 @Composable
 internal fun PresupuestosScreen(
     token: String,
@@ -248,6 +250,7 @@ internal fun PresupuestosScreen(
     }
 }
 
+// Compone la pantalla de presupuestos con el estado disponible y conecta las acciones del usuario.
 @Composable
 internal fun CrearPresupuestoScreen(
     token: String,
@@ -470,14 +473,17 @@ internal fun CrearPresupuestoScreen(
     }
 }
 
+// Obtiene la categoría o presenta la etiqueta de presupuesto general cuando no hay categoría.
 @Composable
 private fun PresupuestoResponse.nombreCategoria() =
     categoria ?: if (categoriaId == null) stringResource(R.string.ui_general) else stringResource(R.string.ui_categoria)
 
+// Presenta el ámbito del presupuesto como todas las cuentas o como la cuenta elegida.
 @Composable
 private fun PresupuestoResponse.nombreAmbito() =
     if (cuentaId == null) stringResource(R.string.ui_todas_mis_cuentas) else stringResource(R.string.account_name_value, cuenta ?: cuentaId)
 
+// Muestra un menú desplegable genérico y entrega la opción seleccionada al formulario.
 @Composable
 private fun <T> SelectorPresupuesto(
     texto: String,

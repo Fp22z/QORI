@@ -16,6 +16,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.qori.app.viewmodel.ProfileViewModel
 
 // "HU 12 aquí empieza"
+// Compone la pantalla de perfil con el estado disponible y conecta las acciones del usuario.
 @Composable
 fun ProfileScreen(
     token: String,

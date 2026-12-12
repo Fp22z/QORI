@@ -19,12 +19,14 @@ internal class HistorialRepository(private val apiService: ApiService) {
         val categorias: List<CategoriaHistorial>?
     )
 
+    // Anula el movimiento indicado y valida el resultado del servidor.
     suspend fun anular(token: String, id: String) {
         val respuesta = apiService.cancelMovement(token, id)
         if (!respuesta.isSuccessful) throw HttpException(respuesta)
         require(respuesta.code() == 204)
     }
 
+    // Consulta desde el repositorio y procesa la respuesta del servicio.
     suspend fun consultar(
         token: String,
         filtros: FiltrosHistorial,
@@ -73,11 +75,13 @@ internal class HistorialRepository(private val apiService: ApiService) {
         return Pagina(movimientos, datos.nextCursor, cuentas, datos.categories)
     }
 
+    // Verifica que la cuenta indicada sea válida para la operación solicitada.
     private fun validarCuenta(cuenta: CuentaHistorial) {
         validarUuid(cuenta.id)
         require(cuenta.name.isNotBlank() && (cuenta.currency == "PEN" || cuenta.currency == "USD"))
     }
 
+    // Comprueba que el identificador tenga un formato UUID válido.
     private fun validarUuid(id: String) {
         require(UUID.fromString(id).toString().equals(id, ignoreCase = true))
     }

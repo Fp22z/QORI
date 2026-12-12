@@ -18,10 +18,12 @@ object RetrofitClient {
 
     val apiService: ApiService = retrofit.create(ApiService::class.java)
 
+    // Construye el cliente Retrofit privado y conecta los errores 401 con la expiración de sesión.
     fun apiPrivada(alExpirar: () -> Unit): ApiService =
         retrofit.crearApiPrivada(cliente, alExpirar)
 }
 
+// Crea un cliente Retrofit por sesión y notifica al callback cuando una respuesta devuelve 401.
 internal fun Retrofit.crearApiPrivada(cliente: OkHttpClient, alExpirar: () -> Unit): ApiService {
     // Cada cliente privado conserva el callback de la sesión que inició la solicitud.
     val clientePrivado = cliente.newBuilder().apply {

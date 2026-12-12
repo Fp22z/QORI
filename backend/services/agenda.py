@@ -8,6 +8,7 @@ from services.movimientos_confirmados import cuenta_del_movimiento, guardar_movi
 
 
 # "HU 32 aquí empieza"
+# Crea una programación recurrente idempotente tras validar fecha, cuenta y categoría.
 def programar(conexion, usuario, datos):
     parametros = {
         "id": datos.solicitud_id, "usuario": usuario, "cuenta": datos.cuenta_id,
@@ -43,6 +44,7 @@ def programar(conexion, usuario, datos):
     return {"id": id_creado}
 
 
+# Calcula la fecha siguiente conservando el día original en recurrencias mensuales y anuales.
 def siguiente_fecha(actual, inicio, frecuencia, intervalo):
     if frecuencia == "DAILY":
         return actual + timedelta(days=intervalo)
@@ -56,6 +58,7 @@ def siguiente_fecha(actual, inicio, frecuencia, intervalo):
     return actual.replace(year=anio, month=mes, day=min(inicio.day, monthrange(anio, mes)[1]))
 
 
+# Genera ocurrencias pendientes hasta la fecha límite y avanza cada programación.
 def preparar_ocurrencias(conexion, usuario, hasta):
     programaciones = conexion.execute(text("""
         SELECT id, starts_on, ends_on, next_due_on, frequency, interval_count
@@ -87,6 +90,7 @@ def preparar_ocurrencias(conexion, usuario, hasta):
 
 
 # "HU 33 aquí empieza"
+# Confirma una ocurrencia creando su movimiento o la marca como descartada.
 def revisar(conexion, usuario, ocurrencia, confirmar):
     datos = conexion.execute(text("""
         SELECT o.status, o.scheduled_for, s.account_id, s.category_id,
@@ -125,6 +129,7 @@ def revisar(conexion, usuario, ocurrencia, confirmar):
 
 
 # "HU 34 aquí empieza"
+# Prepara ocurrencias y devuelve el calendario de movimientos del periodo.
 def calendario(conexion, usuario, desde, hasta):
     preparar_ocurrencias(conexion, usuario, hasta)
     parametros = {"usuario": usuario, "desde": desde, "hasta": hasta}

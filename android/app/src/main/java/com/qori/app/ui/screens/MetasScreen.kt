@@ -42,6 +42,7 @@ import java.text.NumberFormat
 import java.util.Locale
 
 // "HU 24 aquí empieza"
+// Compone la pantalla de metas con el estado disponible y conecta las acciones del usuario.
 @Composable
 internal fun MetasScreen(
     token: String,
@@ -149,6 +150,7 @@ internal fun MetasScreen(
     }
 }
 
+// Muestra y valida el formulario de creación o edición de una meta.
 @Composable
 private fun FormularioMeta(
     token: String,

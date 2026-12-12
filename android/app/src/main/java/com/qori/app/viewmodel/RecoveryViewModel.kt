@@ -39,14 +39,17 @@ class RecoveryViewModel : ViewModel() {
     var restablecida by mutableStateOf(false)
         private set
 
+    // Solicita código y actualiza el estado visible con el resultado o el error.
     fun solicitarCodigo(correo: String) {
         if (paso == 1) enviarCodigo(correo)
     }
 
+    // Reenvíar código y actualiza el estado visible con el resultado o el error.
     fun reenviarCodigo() {
         if (paso == 2) enviarCodigo(correoSolicitado)
     }
 
+    // Envíar código y actualiza el estado visible con el resultado o el error.
     private fun enviarCodigo(correo: String) {
         if (cargando || restablecida) return
 
@@ -84,6 +87,7 @@ class RecoveryViewModel : ViewModel() {
         }
     }
 
+    // Restablece contraseña y actualiza el estado visible con el resultado o el error.
     fun restablecerContrasena(codigo: String, nueva: String, confirmar: String) {
         if (paso != 2 || cargando || restablecida) return
 
@@ -127,6 +131,7 @@ class RecoveryViewModel : ViewModel() {
         }
     }
 
+    // Reiniciar y actualiza el estado visible con el resultado o el error.
     fun reiniciar() {
         solicitudActual?.cancel()
         solicitudActual = null
@@ -139,6 +144,7 @@ class RecoveryViewModel : ViewModel() {
     }
 
     // FastAPI incluye el motivo del error 400 en el campo detail.
+    // Lee detalle y actualiza el estado visible con el resultado o el error.
     private fun leerDetalle(cuerpo: String?): String? = try {
         JsonParser.parseString(cuerpo ?: "").asJsonObject.get("detail")?.asString
     } catch (_: Exception) {

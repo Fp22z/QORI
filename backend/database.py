@@ -11,6 +11,7 @@ DATABASE_URL = os.getenv("DATABASE_URL")
 engine = create_engine(DATABASE_URL, pool_pre_ping=True)
 
 
+# Comprueba el acceso a PostgreSQL y devuelve el número de perfiles disponibles.
 def probar_conexion():
     try:
         with engine.connect() as conexion:

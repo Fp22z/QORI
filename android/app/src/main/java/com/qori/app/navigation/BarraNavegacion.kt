@@ -19,6 +19,7 @@ private val secciones = listOf(
     Seccion(Pantalla.GRUPOS, R.string.ui_grupos, R.drawable.ic_qori_nav_grupos)
 )
 
+// Barra navegacion para dirigir la navegación según la sesión y el destino solicitado.
 @Composable
 internal fun BarraNavegacion(
     pantalla: Pantalla,

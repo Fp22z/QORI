@@ -78,10 +78,12 @@ internal class PresupuestosViewModel(
     private var consultaCategorias: Job? = null
     private var consultaCuentas: Job? = null
 
+    // Inicia la carga de presupuestos solo si aún no hay datos ni una consulta activa.
     fun cargarSiHaceFalta(token: String) {
         if (presupuestos == null && consulta?.isActive != true) cargar(token)
     }
 
+    // Carga los datos del dominio y publica el resultado o el error de consulta en el estado de pantalla.
     fun cargar(token: String) {
         consulta?.cancel()
         presupuestos = null
@@ -102,6 +104,7 @@ internal class PresupuestosViewModel(
     }
 
     // "HU 23 aquí empieza"
+    // Consulta el resumen de ejecución del presupuesto y publica sus datos o el error correspondiente.
     fun cargarEjecucion(token: String, presupuesto: PresupuestoResponse) {
         cerrarEjecucion()
         consultaEjecucion = viewModelScope.launch {
@@ -128,6 +131,7 @@ internal class PresupuestosViewModel(
         }
     }
 
+    // Cierra ejecucion y actualiza el estado visible con el resultado o el error.
     fun cerrarEjecucion() {
         consultaEjecucion?.cancel()
         consultaEjecucion = null
@@ -135,6 +139,7 @@ internal class PresupuestosViewModel(
         errorEjecucion = null
     }
 
+    // Carga categorías y actualiza el estado visible con el resultado o el error.
     fun cargarCategorias(token: String) {
         consultaCategorias?.cancel()
         categorias = null
@@ -153,6 +158,7 @@ internal class PresupuestosViewModel(
         }
     }
 
+    // Carga cuentas y actualiza el estado visible con el resultado o el error.
     fun cargarCuentas(token: String) {
         consultaCuentas?.cancel()
         cuentas = null
@@ -171,6 +177,7 @@ internal class PresupuestosViewModel(
         }
     }
 
+    // Guarda y actualiza el estado visible con el resultado o el error.
     fun guardar(
         token: String,
         categoriaId: String?,
@@ -226,6 +233,7 @@ internal class PresupuestosViewModel(
         }
     }
 
+    // Edita y actualiza el estado visible con el resultado o el error.
     fun editar(token: String, presupuesto: PresupuestoResponse, importe: String) {
         if (guardando || guardado || presupuesto.estado != "ACTIVE") return
         val limite = importePresupuesto(importe)
@@ -263,6 +271,7 @@ internal class PresupuestosViewModel(
         }
     }
 
+    // Desactiva y actualiza el estado visible con el resultado o el error.
     fun desactivar(token: String, presupuesto: PresupuestoResponse) {
         if (guardando || desactivado || presupuesto.estado != "ACTIVE") return
         guardando = true
@@ -286,6 +295,7 @@ internal class PresupuestosViewModel(
         }
     }
 
+    // Restaura y actualiza el estado visible con el resultado o el error.
     fun restaurar(token: String, presupuesto: PresupuestoResponse) {
         if (guardando || restaurado || presupuesto.estado != "INACTIVE") return
         guardando = true
@@ -313,30 +323,37 @@ internal class PresupuestosViewModel(
         }
     }
 
+    // Limpia error restauracion y actualiza el estado visible con el resultado o el error.
     fun limpiarErrorRestauracion() {
         errorRestauracion = null
     }
 
+    // Consume restaurado y actualiza el estado visible con el resultado o el error.
     fun consumirRestaurado() {
         restaurado = false
     }
 
+    // Limpia error formulario y actualiza el estado visible con el resultado o el error.
     fun limpiarErrorFormulario() {
         errorFormulario = null
     }
 
+    // Limpia error desactivación y actualiza el estado visible con el resultado o el error.
     fun limpiarErrorDesactivacion() {
         errorDesactivacion = null
     }
 
+    // Consume desactivado y actualiza el estado visible con el resultado o el error.
     fun consumirDesactivado() {
         desactivado = false
     }
 
+    // Consume guardado y actualiza el estado visible con el resultado o el error.
     fun consumirGuardado() {
         guardado = false
     }
 
+    // Revisa limite y actualiza el estado visible con el resultado o el error.
     private suspend fun revisarLimite(
         token: String,
         categoriaId: String?,
@@ -348,6 +365,7 @@ internal class PresupuestosViewModel(
     ): String? {
         if (categoriaId == null) return null
 
+        // Conflicto y actualiza el estado visible con el resultado o el error.
         fun conflicto(lista: List<PresupuestoResponse>): String? {
             val activos = lista.filter {
                 it.estado == "ACTIVE" && it.id != presupuestoId && it.categoriaId == categoriaId &&
@@ -382,6 +400,7 @@ internal class PresupuestosViewModel(
         return conflicto(actualizados)
     }
 
+    // Valida presupuesto y actualiza el estado visible con el resultado o el error.
     private fun validarPresupuesto(presupuesto: PresupuestoResponse) {
         UUID.fromString(presupuesto.id)
         presupuesto.cuentaId?.let(UUID::fromString)
@@ -391,6 +410,7 @@ internal class PresupuestosViewModel(
         require(presupuesto.estado == "ACTIVE" || presupuesto.estado == "INACTIVE")
     }
 
+    // Construye el mensaje para y actualiza el estado visible con el resultado o el error.
     private fun mensaje(fallo: Exception, defecto: String): String = when (fallo) {
         is HttpException -> when (fallo.code()) {
             401 -> "Tu sesión expiró. Vuelve a iniciar sesión."
@@ -408,18 +428,22 @@ private val localePresupuesto = Locale.forLanguageTag("es-PE")
 private val formatoMesPresupuesto = DateTimeFormatter.ofPattern("MMMM 'de' uuuu", localePresupuesto)
 private val formatoImportePresupuesto = Regex("[0-9]{1,17}([.][0-9]{1,2})?")
 
+// Obtiene el nombre de mes presupuesto y actualiza el estado visible con el resultado o el error.
 internal fun nombreMesPresupuesto(mes: YearMonth, idioma: Locale = localePresupuesto): String =
     mes.format(if (idioma.language == "en") DateTimeFormatter.ofPattern("MMMM uuuu", idioma) else formatoMesPresupuesto)
 
+// Desplaza mes presupuesto y actualiza el estado visible con el resultado o el error.
 internal fun desplazarMesPresupuesto(mes: YearMonth, pasos: Long): YearMonth {
     val destino = mes.plusMonths(pasos)
     return if (destino.year in 1..9999) destino else mes
 }
 
+// Importe presupuesto y actualiza el estado visible con el resultado o el error.
 private fun importePresupuesto(importe: String) =
     importe.trim().replace(',', '.').takeIf(formatoImportePresupuesto::matches)
         ?.toBigDecimal()?.takeIf { it.signum() > 0 }
 
+// Resumen presupuesto y actualiza el estado visible con el resultado o el error.
 internal fun resumenPresupuesto(
     importe: String,
     moneda: String?,

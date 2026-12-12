@@ -46,6 +46,7 @@ import java.util.Locale
 
 private val formatoFecha = DateTimeFormatter.ofPattern("dd/MM/uuuu")
 // "HU 19 aquí empieza"
+// Compone la pantalla de movimientos con el estado disponible y conecta las acciones del usuario.
 @Composable
 internal fun MovimientosScreen(
     token: String,
@@ -184,6 +185,7 @@ internal fun MovimientosScreen(
     }
 }
 
+// Presenta los controles para filtrar la lista de movimientos.
 @Composable
 private fun FiltroLista(
     etiqueta: String,
@@ -206,6 +208,7 @@ private fun FiltroLista(
     }
 }
 
+// Permite elegir o limpiar la fecha usada para filtrar los movimientos.
 @Composable
 private fun FiltroFecha(etiqueta: String, fecha: LocalDate?, onCambiar: (LocalDate?) -> Unit) {
     val contexto = LocalContext.current
@@ -228,6 +231,7 @@ private fun FiltroFecha(etiqueta: String, fecha: LocalDate?, onCambiar: (LocalDa
     }
 }
 
+// Presenta los datos de un movimiento y sus acciones disponibles.
 @Composable
 private fun FilaMovimiento(
     movimiento: MovimientoHistorial,

@@ -5,9 +5,11 @@ from test_corregir_movimientos import MovimientosConDatos, movimientos, uid
 
 
 class AnularMovimientosTest(MovimientosConDatos):
+    # Envía la solicitud de anulación para el movimiento indicado.
     def anular(self, n):
         return self.cliente.patch(f"/movimientos/{uid(n)}/anular")
 
+    # Verifica que anular un ingreso corregido conserve su identidad e historial.
     def test_anula_ingreso_con_el_importe_corregido_y_conserva_confirmacion_historial(self):
         self.sql.execute("UPDATE accounts SET opening_balance = 60")
         self.sql.commit()
@@ -32,6 +34,7 @@ class AnularMovimientosTest(MovimientosConDatos):
         confirmacion = self.cliente.get(f"/movimientos/confirmaciones/{uid(21)}").json()
         self.assertEqual((confirmacion["id"], confirmacion["estado"]), (uid(11), "CANCELLED"))
 
+    # Verifica que anular un gasto restituya el saldo una sola vez.
     def test_anula_gasto_y_restituye_saldo_exactamente_una_vez(self):
         self.assertEqual(self.saldo(), 35)
         self.assertEqual(self.anular(12).status_code, 204)
@@ -40,6 +43,7 @@ class AnularMovimientosTest(MovimientosConDatos):
         self.assertEqual(self.saldo(), 55)
         self.assertEqual(self.escrituras, 1)
 
+    # Verifica que no se anule un ingreso si se comprometen reservas activas.
     def test_rechaza_anular_ingreso_si_compromete_reservas(self):
         # Sin la reserva quedarían exactamente cero.
         self.sql.execute("UPDATE accounts SET opening_balance = 20")
@@ -50,6 +54,7 @@ class AnularMovimientosTest(MovimientosConDatos):
         self.assertEqual(self.escrituras, 0)
         self.assertEqual(self.saldo(), 45)
 
+    # Verifica que se rechacen movimientos ajenos, incompatibles o de cuentas archivadas.
     def test_rechaza_ajeno_pendiente_incompatible_y_cuenta_archivada(self):
         self.app.dependency_overrides[movimientos.require_user_id] = lambda: UUID(uid(200))
         self.assertEqual(self.anular(12).status_code, 404)
@@ -64,6 +69,7 @@ class AnularMovimientosTest(MovimientosConDatos):
         self.assertEqual(self.anular(12).status_code, 409)
         self.assertEqual(self.escrituras, 0)
 
+    # Verifica que un movimiento anulado ya no se pueda corregir.
     def test_no_permite_corregir_un_movimiento_anulado(self):
         datos = self.datos(12, amount="10")
         self.assertEqual(self.anular(12).status_code, 204)
@@ -72,6 +78,7 @@ class AnularMovimientosTest(MovimientosConDatos):
         self.assertEqual(self.escrituras, 1)
         self.assertEqual(self.saldo(), 55)
 
+    # Verifica que dos anulaciones simultáneas no reviertan el saldo dos veces.
     def test_solicitudes_simultaneas_no_revierten_dos_veces(self):
         with ThreadPoolExecutor(max_workers=2) as executor:
             respuestas = list(executor.map(self.anular, (12, 12)))

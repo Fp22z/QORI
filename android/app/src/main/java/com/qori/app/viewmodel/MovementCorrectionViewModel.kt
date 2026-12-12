@@ -40,6 +40,7 @@ internal class MovementCorrectionViewModel(
     var error by mutableStateOf<String?>(null)
         private set
 
+    // Carga los datos del dominio y publica el resultado o el error de consulta en el estado de pantalla.
     fun cargar(token: String) {
         if (cargando || guardando || guardado) return
         cargando = true
@@ -66,6 +67,7 @@ internal class MovementCorrectionViewModel(
         }
     }
 
+    // Guarda y actualiza el estado visible con el resultado o el error.
     fun guardar(token: String, importe: String, fecha: LocalDate, categoriaId: String) {
         val actual = movimiento ?: return
         if (cargando || guardando || guardado) return
@@ -100,6 +102,7 @@ internal class MovementCorrectionViewModel(
         }
     }
 
+    // Construye el mensaje para y actualiza el estado visible con el resultado o el error.
     private fun mensaje(fallo: Exception, general: String): String {
         if (fallo is IOException) return "No se pudo confirmar la respuesta. Revisa la conexión e intenta de nuevo."
         if (fallo !is HttpException) return general

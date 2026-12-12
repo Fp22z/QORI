@@ -35,6 +35,7 @@ import java.time.YearMonth
 import java.util.concurrent.CopyOnWriteArrayList
 
 class PresupuestosViewModelTest {
+    // Verifica el comportamiento: guarda un presupuesto en USD una vez y lo muestra al recargar.
     @Test
     fun guardaUnPresupuestoEnUsdUnaVezYLoMuestraAlRecargar() = runBlocking {
         val caso = Escenario(this)
@@ -63,6 +64,7 @@ class PresupuestosViewModelTest {
         assertEquals(CATEGORIA, guardado.categoriaId)
     }
 
+    // Verifica el comportamiento: rechaza categoría importe moneda y mes inválidos antes del post.
     @Test
     fun rechazaCategoriaImporteMonedaYMesInvalidosAntesDelPost() = runBlocking {
         val caso = Escenario(this)
@@ -81,6 +83,7 @@ class PresupuestosViewModelTest {
         assertFalse(caso.solicitudes.any { it.method() == "POST" })
     }
 
+    // Verifica el comportamiento: duplicado muestra mensaje y permite corregir el formulario.
     @Test
     fun duplicadoMuestraMensajeYPermiteCorregirElFormulario() = runBlocking {
         val caso = Escenario(this)
@@ -99,6 +102,7 @@ class PresupuestosViewModelTest {
         assertTrue(caso.modelo.guardado)
     }
 
+    // Verifica el comportamiento: salir sin guardar solo consulta y un nuevo modelo empieza vacío.
     @Test
     fun salirSinGuardarSoloConsultaYUnNuevoModeloEmpiezaVacio() = runBlocking {
         val caso = Escenario(this)
@@ -112,6 +116,7 @@ class PresupuestosViewModelTest {
         assertNull(caso.nuevoModelo().presupuestos)
     }
 
+    // Verifica el comportamiento: fallo de conexión en listado permite reintentar.
     @Test
     fun falloDeConexionEnListadoPermiteReintentar() = runBlocking {
         val caso = Escenario(this)
@@ -128,6 +133,7 @@ class PresupuestosViewModelTest {
         assertTrue(caso.modelo.presupuestos!!.isEmpty())
     }
 
+    // Verifica el comportamiento: envía cuenta propia y valida que la moneda coincida.
     @Test
     fun enviaCuentaPropiaYValidaQueLaMonedaCoincida() = runBlocking {
         val caso = Escenario(this)
@@ -151,6 +157,7 @@ class PresupuestosViewModelTest {
         assertNull(caso.nuevoModelo().cuentas)
     }
 
+    // Verifica el comportamiento: ambito de cuenta con respuesta de otro ambito no confirma guardado.
     @Test
     fun ambitoDeCuentaConRespuestaDeOtroAmbitoNoConfirmaGuardado() = runBlocking {
         val caso = Escenario(this)
@@ -164,6 +171,7 @@ class PresupuestosViewModelTest {
         assertTrue(caso.modelo.errorFormulario.orEmpty().contains("confirmar"))
     }
 
+    // Verifica el comportamiento: mes cambia de año y resumen actualiza ambito moneda y seleccion.
     @Test
     fun mesCambiaDeAnioYResumenActualizaAmbitoMonedaYSeleccion() {
         val diciembre = YearMonth.of(2026, 12)
@@ -186,6 +194,7 @@ class PresupuestosViewModelTest {
         assertTrue(resumenPresupuesto("300", null, "Alimentación", diciembre, true, null).startsWith("Completa"))
     }
 
+    // Verifica el comportamiento: edita solo limite una vez y refresca el presupuesto con la misma identidad.
     @Test
     fun editaSoloLimiteUnaVezYRefrescaElPresupuestoConLaMismaIdentidad() = runBlocking {
         val caso = Escenario(this)
@@ -210,6 +219,7 @@ class PresupuestosViewModelTest {
         assertEquals(original.copy(limite = BigDecimal("170.50")), caso.modelo.presupuestos!!.single())
     }
 
+    // Verifica el comportamiento: rechaza limite inválido y reporta conflicto sin confirmar edición.
     @Test
     fun rechazaLimiteInvalidoYReportaConflictoSinConfirmarEdicion() = runBlocking {
         val caso = Escenario(this)
@@ -228,6 +238,7 @@ class PresupuestosViewModelTest {
         assertEquals(original, caso.modelo.presupuestos!!.single())
     }
 
+    // Verifica el comportamiento: desactiva una vez y recarga el listado con el registro historico.
     @Test
     fun desactivaUnaVezYRecargaElListadoConElRegistroHistorico() = runBlocking {
         val caso = Escenario(this)
@@ -250,6 +261,7 @@ class PresupuestosViewModelTest {
         assertEquals(1, caso.solicitudes.count { it.method() == "PATCH" })
     }
 
+    // Verifica el comportamiento: compara la suma en creacion y reemplaza el importe anterior al editar.
     @Test
     fun comparaLaSumaEnCreacionYReemplazaElImporteAnteriorAlEditar() = runBlocking {
         val caso = Escenario(this)
@@ -275,6 +287,7 @@ class PresupuestosViewModelTest {
         assertEquals(1, caso.solicitudes.count { it.method() == "PATCH" })
     }
 
+    // Verifica el comportamiento: bloquea crear y editar general por debajo de la suma activa.
     @Test
     fun bloqueaCrearYEditarGeneralPorDebajoDeLaSumaActiva() = runBlocking {
         val caso = Escenario(this)
@@ -302,6 +315,7 @@ class PresupuestosViewModelTest {
         assertEquals(1, caso.solicitudes.count { it.method() == "POST" })
     }
 
+    // Verifica el comportamiento: recrea con historico inactivo y conserva el mensaje para duplicado activo.
     @Test
     fun recreaConHistoricoInactivoYConservaElMensajeParaDuplicadoActivo() = runBlocking {
         val caso = Escenario(this)
@@ -324,6 +338,7 @@ class PresupuestosViewModelTest {
         assertTrue(caso.modelo.errorFormulario.orEmpty().contains("presupuesto activo"))
     }
 
+    // Verifica el comportamiento: permite especifico sin general activo del mismo ambito.
     @Test
     fun permiteEspecificoSinGeneralActivoDelMismoAmbito() = runBlocking {
         val caso = Escenario(this)
@@ -339,6 +354,7 @@ class PresupuestosViewModelTest {
         assertNull(caso.modelo.errorFormulario)
     }
 
+    // Verifica el comportamiento: reconsulta conflicto antiguo y permite guardar si se resolvio.
     @Test
     fun reconsultaConflictoAntiguoYPermiteGuardarSiSeResolvio() = runBlocking {
         val caso = Escenario(this)
@@ -350,6 +366,7 @@ class PresupuestosViewModelTest {
         assertTrue(caso.modelo.guardado)
     }
 
+    // Verifica el comportamiento: muestra rechazo estructurado del servidor en creacion y edición.
     @Test
     fun muestraRechazoEstructuradoDelServidorEnCreacionYEdicion() = runBlocking {
         val caso = Escenario(this)
@@ -369,6 +386,7 @@ class PresupuestosViewModelTest {
         assertFalse(caso.modelo.guardado)
     }
 
+    // Verifica el comportamiento: separa listados y restaura una sola vez.
     @Test
     fun separaListadosYRestauraUnaSolaVez() = runBlocking {
         val caso = Escenario(this)
@@ -394,6 +412,7 @@ class PresupuestosViewModelTest {
         assertFalse(nuevaSesion.restaurado)
     }
 
+    // Verifica el comportamiento: conserva archivado si existe duplicado o supera los limites.
     @Test
     fun conservaArchivadoSiExisteDuplicadoOSuperaLosLimites() = runBlocking {
         val caso = Escenario(this)
@@ -416,6 +435,7 @@ class PresupuestosViewModelTest {
         assertEquals(listOf(archivado), caso.modelo.presupuestosArchivados)
     }
 
+    // Prepara o comprueba el escenario de prueba para presupuesto.
     private fun presupuesto(importe: String, cuenta: String? = null) = PresupuestoResponse(
         if (cuenta == null) ID else cuenta, CATEGORIA, "Transporte", "2026-12-01", "USD",
         BigDecimal(importe), "ACTIVE", cuenta
@@ -493,8 +513,10 @@ class PresupuestosViewModelTest {
 
         private val api = Retrofit.Builder().baseUrl("https://qori.invalid/").client(cliente)
             .addConverterFactory(GsonConverterFactory.create()).build().create(ApiService::class.java)
+        // Crea un modelo nuevo con el repositorio y el alcance de prueba.
         fun nuevoModelo() = PresupuestosViewModel(PresupuestosRepository(api), alcance)
         val modelo = nuevoModelo()
+        // Carga los registros indicados para preparar la comparación de límites.
         suspend fun prepararComparacion(vararg registros: PresupuestoResponse) {
             presupuestosRemotos = registros.toList()
             modelo.cargarCategorias(TOKEN)
@@ -503,6 +525,7 @@ class PresupuestosViewModelTest {
             esperar()
         }
 
+        // Prepara el presupuesto de prueba y espera a que se cargue.
         suspend fun prepararPresupuesto() {
             modelo.cargarCategorias(TOKEN)
             modelo.cargarCuentas(TOKEN)
@@ -514,6 +537,7 @@ class PresupuestosViewModelTest {
             esperar()
         }
 
+        // Espera a que termine el trabajo asíncrono y se publique el estado que comprueba la prueba.
         suspend fun esperar() {
             val trabajos = alcance.coroutineContext.job.children.toList()
             withTimeout(5_000) { trabajos.joinAll() }

@@ -21,6 +21,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
+// Compone la pantalla de ingresos con el estado disponible y conecta las acciones del usuario.
 @Composable
 fun IncomeScreen(
     token: String,

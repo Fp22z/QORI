@@ -44,6 +44,7 @@ internal class ReservasMetaViewModel(
     private var carga: Job? = null
     private var metaAbierta: String? = null
 
+    // Abre y actualiza el estado visible con el resultado o el error.
     fun abrir(token: String, meta: MetaResponse) {
         carga?.cancel()
         if (metaAbierta != meta.id) {
@@ -71,6 +72,7 @@ internal class ReservasMetaViewModel(
         }
     }
 
+    // Cierra y actualiza el estado visible con el resultado o el error.
     fun cerrar() {
         carga?.cancel()
         metaAbierta = null
@@ -82,15 +84,18 @@ internal class ReservasMetaViewModel(
         exito = false
     }
 
+    // Selecciona cuenta y actualiza el estado visible con el resultado o el error.
     fun seleccionarCuenta(id: String) {
         cuentaId = id
         error = null
     }
 
+    // Limpia error y actualiza el estado visible con el resultado o el error.
     fun limpiarError() {
         error = null
     }
 
+    // Reserva y actualiza el estado visible con el resultado o el error.
     fun reservar(token: String, meta: MetaResponse, textoImporte: String) {
         if (guardando || metaAbierta != meta.id) return
         val solicitud = pendiente ?: prepararNueva(textoImporte) ?: return
@@ -129,6 +134,7 @@ internal class ReservasMetaViewModel(
         }
     }
 
+    // Prepara nueva y actualiza el estado visible con el resultado o el error.
     private fun prepararNueva(textoImporte: String): ReservarMetaRequest? {
         val cuenta = cuentas?.find { it.id == cuentaId }
         val importe = normalizarImporteMovimiento(textoImporte)
@@ -137,6 +143,7 @@ internal class ReservasMetaViewModel(
         return ReservarMetaRequest(cuenta.id, importe.toBigDecimal().setScale(2).toPlainString(), UUID.randomUUID().toString())
     }
 
+    // Carga cuentas y actualiza el estado visible con el resultado o el error.
     private suspend fun cargarCuentas(token: String, moneda: String) {
         val lista = repositorio.saldosParaReserva(token).filter { it.currency == moneda }
         lista.forEach {
@@ -149,6 +156,7 @@ internal class ReservasMetaViewModel(
         cuentas = lista
     }
 
+    // Mostrar rechazo y actualiza el estado visible con el resultado o el error.
     private suspend fun mostrarRechazo(metaId: String, solicitud: ReservarMetaRequest?, fallo: HttpException) {
         val codigo = fallo.response()?.errorBody()?.use { cuerpo ->
             runCatching {

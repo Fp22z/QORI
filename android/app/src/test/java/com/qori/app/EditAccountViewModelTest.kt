@@ -27,6 +27,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 
 class EditAccountViewModelTest {
 
+    // Verifica el comportamiento: carga la cuenta y guarda solo nombre y tipo sin duplicar el envio.
     @Test
     fun cargaLaCuentaYGuardaSoloNombreYTipoSinDuplicarElEnvio() = runBlocking {
         val caso = Escenario(this)
@@ -55,6 +56,7 @@ class EditAccountViewModelTest {
         assertFalse(caso.modelo.guardando)
     }
 
+    // Verifica el comportamiento: rechaza nombre vacío o largo y tipo desconocido antes del patch.
     @Test
     fun rechazaNombreVacioOLargoYTipoDesconocidoAntesDelPatch() = runBlocking {
         val caso = Escenario(this)
@@ -67,6 +69,7 @@ class EditAccountViewModelTest {
         assertFalse(caso.modelo.guardado)
     }
 
+    // Verifica el comportamiento: el 409 durante el guardado conserva la cuenta y permite reintentar.
     @Test
     fun el409DuranteElGuardadoConservaLaCuentaYPermiteReintentar() = runBlocking {
         val caso = Escenario(this)
@@ -86,6 +89,7 @@ class EditAccountViewModelTest {
         assertTrue(caso.modelo.guardado)
     }
 
+    // Verifica el comportamiento: una cuenta ajena en la respuesta no puede cargarse ni guardarse.
     @Test
     fun unaCuentaAjenaEnLaRespuestaNoPuedeCargarseNiGuardarse() = runBlocking {
         val caso = Escenario(this)
@@ -122,11 +126,13 @@ class EditAccountViewModelTest {
             .addConverterFactory(GsonConverterFactory.create()).build().create(ApiService::class.java)
         val modelo = EditAccountViewModel(AccountsRepository(api), ID, alcance)
 
+        // Ejecuta la consulta inicial del escenario y espera a que se estabilice el modelo.
         suspend fun cargar() {
             modelo.cargar(TOKEN)
             esperar()
         }
 
+        // Espera a que termine el trabajo asíncrono y se publique el estado que comprueba la prueba.
         suspend fun esperar() {
             val trabajos = alcance.coroutineContext.job.children.toList()
             withTimeout(5_000) { trabajos.joinAll() }

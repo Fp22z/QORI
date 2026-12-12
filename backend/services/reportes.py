@@ -9,6 +9,7 @@ from services.metas import porcentaje_meta
 
 
 # "HU 36 aquí empieza"
+# Resume ingresos, gastos y porcentajes por categoría en el periodo y moneda.
 def movimientos(conexion, usuario, desde, hasta, moneda):
     filas = conexion.execute(text("""
         SELECT t.type AS tipo, c.name AS categoria, SUM(t.amount) AS importe
@@ -40,6 +41,7 @@ def movimientos(conexion, usuario, desde, hasta, moneda):
 
 
 # "HU 38 aquí empieza"
+# Consolida la ejecución de presupuestos y el avance de metas del periodo.
 def planificacion(conexion, usuario, desde, hasta, moneda):
     parametros = {"usuario": usuario, "desde": desde, "hasta": hasta, "moneda": moneda}
     presupuestos = conexion.execute(text(f"""
@@ -80,6 +82,7 @@ def planificacion(conexion, usuario, desde, hasta, moneda):
 
 
 # "HU 39 aquí empieza"
+# Devuelve las cuotas y liquidaciones del grupo para el periodo y moneda solicitados.
 def grupo(conexion, usuario, grupo_id, desde, hasta, moneda):
     datos = acceso_grupo(conexion, grupo_id, usuario)
     parametros = {"grupo": grupo_id, "desde": desde, "hasta": hasta, "moneda": moneda}
@@ -118,5 +121,6 @@ def grupo(conexion, usuario, grupo_id, desde, hasta, moneda):
     ]
 
 
+# Construye una fila del reporte con su tipo y los campos calculados.
 def fila(tipo, **datos):
     return {"tipo": tipo, **datos}

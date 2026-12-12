@@ -15,6 +15,7 @@ router = APIRouter()
 
 
 # "HU 24 aquí empieza"
+# Lista las metas del usuario con sus importes reservados y porcentajes de avance.
 @router.get("/metas", response_model=list[MetaConAvance])
 def consultar_metas(user_id: UUID = Depends(require_user_id)):
     try:
@@ -24,6 +25,7 @@ def consultar_metas(user_id: UUID = Depends(require_user_id)):
         raise HTTPException(503, "No se pudieron consultar las metas.") from error
 
 
+# Crea una meta y devuelve la meta previamente creada cuando se reintenta la solicitud.
 @router.post("/metas", status_code=201, response_model=MetaResponse)
 def guardar_meta(datos: CrearMeta, user_id: UUID = Depends(require_user_id)):
     try:
@@ -37,6 +39,7 @@ def guardar_meta(datos: CrearMeta, user_id: UUID = Depends(require_user_id)):
 
 
 # "HU 25 aquí empieza"
+# Reserva saldo de una cuenta propia para la meta indicada.
 @router.post("/metas/{meta_id}/reservas", status_code=201, response_model=ReservaMetaResponse)
 def reservar_meta(meta_id: UUID, datos: ReservarMeta, user_id: UUID = Depends(require_user_id)):
     try:
@@ -49,6 +52,7 @@ def reservar_meta(meta_id: UUID, datos: ReservarMeta, user_id: UUID = Depends(re
         raise HTTPException(503, "No se pudo confirmar la reserva. Intenta nuevamente.") from error
 
 
+# Actualiza el nombre y objetivo de una meta activa o pausada.
 @router.patch("/metas/{meta_id}", response_model=MetaResponse)
 def actualizar_meta(meta_id: UUID, datos: DatosMeta, user_id: UUID = Depends(require_user_id)):
     try:

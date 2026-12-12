@@ -31,11 +31,13 @@ class RestablecerContrasena(BaseModel):
     nueva_contrasena: str = Field(min_length=8, max_length=72)
 
 
+# Comprueba que las credenciales de Supabase estén configuradas.
 def validar_configuracion():
     if not SUPABASE_URL or not SUPABASE_KEY:
         raise HTTPException(500, "La autenticación no está configurada.")
 
 
+# Normaliza el correo y rechaza direcciones con formato inválido.
 def validar_correo(correo: str) -> str:
     correo = correo.strip().lower()
     if "@" not in correo or "." not in correo.split("@")[-1]:
@@ -43,6 +45,7 @@ def validar_correo(correo: str) -> str:
     return correo
 
 
+# Solicita a Supabase el envío de un código de recuperación sin revelar si existe el correo.
 @router.post("/recuperacion/solicitar")
 async def solicitar_codigo(datos: SolicitarCodigo):
     validar_configuracion()
@@ -65,6 +68,7 @@ async def solicitar_codigo(datos: SolicitarCodigo):
     return {"estado": "OK", "mensaje": MENSAJE_ENVIO}
 
 
+# Verifica el código de recuperación y cambia la contraseña en Supabase.
 @router.post("/recuperacion/restablecer")
 async def restablecer_contrasena(datos: RestablecerContrasena):
     validar_configuracion()

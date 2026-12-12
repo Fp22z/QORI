@@ -35,6 +35,7 @@ import com.qori.app.viewmodel.EditAccountViewModel
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
+// Compone la pantalla de edición de cuentas con el estado disponible y conecta las acciones del usuario.
 @Composable
 internal fun EditAccountScreen(
     token: String,
@@ -126,6 +127,7 @@ internal fun EditAccountScreen(
     }
 }
 
+// Obtiene la etiqueta visible para el tipo de cuenta indicado.
 @Composable
 private fun etiquetaTipoCuenta(tipo: String): String = stringResource(
     when (tipo) {

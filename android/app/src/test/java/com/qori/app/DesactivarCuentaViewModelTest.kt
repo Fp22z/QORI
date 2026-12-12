@@ -26,6 +26,7 @@ import java.io.IOException
 import java.util.concurrent.CopyOnWriteArrayList
 
 class DesactivarCuentaViewModelTest {
+    // Verifica el comportamiento: envía un solo patch y recarga tras la respuesta 204.
     @Test
     fun enviaUnSoloPatchYRecargaTrasLaRespuesta204() = runBlocking {
         val caso = Escenario(this)
@@ -45,6 +46,7 @@ class DesactivarCuentaViewModelTest {
         assertFalse(caso.modelo.desactivando)
     }
 
+    // Verifica el comportamiento: una confirmación local bloquea la desactivación antes del patch.
     @Test
     fun unaConfirmacionLocalBloqueaLaDesactivacionAntesDelPatch() = runBlocking {
         val caso = Escenario(this) { cuentaId -> cuentaId == ID }
@@ -57,6 +59,7 @@ class DesactivarCuentaViewModelTest {
         assertEquals(ID, caso.modelo.accounts?.single()?.id)
     }
 
+    // Verifica el comportamiento: un fallo de lectura local bloquea el patch.
     @Test
     fun unFalloDeLecturaLocalBloqueaElPatch() = runBlocking {
         val caso = Escenario(this) { throw IOException("Lectura simulada") }
@@ -69,6 +72,7 @@ class DesactivarCuentaViewModelTest {
         assertFalse(caso.modelo.desactivando)
     }
 
+    // Verifica el comportamiento: muestra el motivo del 409 y conserva la cuenta.
     @Test
     fun muestraElMotivoDel409YConservaLaCuenta() = runBlocking {
         val caso = Escenario(this)
@@ -114,11 +118,13 @@ class DesactivarCuentaViewModelTest {
             .addConverterFactory(GsonConverterFactory.create()).build().create(ApiService::class.java)
         val modelo = AccountsViewModel(AccountsRepository(api), tienePendiente, alcance)
 
+        // Ejecuta la consulta inicial del escenario y espera a que se estabilice el modelo.
         suspend fun cargar() {
             modelo.cargarCuentas(TOKEN)
             esperar()
         }
 
+        // Espera a que termine el trabajo asíncrono y se publique el estado que comprueba la prueba.
         suspend fun esperar() {
             withTimeout(5_000) {
                 while (true) {

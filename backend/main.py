@@ -21,18 +21,21 @@ app.include_router(alertas.router)
 
 
 # Página de bienvenida
+# Devuelve el mensaje de bienvenida de la API.
 @app.get("/")
 def inicio():
     return {"mensaje": "Bienvenido a la API de QORI"}
 
 
 # Verificar que FastAPI funciona
+# Confirma que el servicio de FastAPI está disponible.
 @app.get("/salud")
 def verificar_salud():
     return {"estado": "OK"}
 
 
 # Comprobar conexión con PostgreSQL
+# Expone el resultado de la comprobación de conexión a la base de datos.
 @app.get("/probar-bd")
 def verificar_base_datos():
     return probar_conexion()

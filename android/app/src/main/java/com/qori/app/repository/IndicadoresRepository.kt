@@ -6,6 +6,7 @@ import com.qori.app.data.remote.ApiService
 import retrofit2.HttpException
 
 internal class IndicadoresRepository(private val apiService: ApiService) {
+    // Consulta desde el repositorio y procesa la respuesta del servicio.
     suspend fun consultar(token: String, rango: RangoIndicadores): IndicadoresResponse {
         val desde = rango.desde.toString()
         val hasta = rango.hasta.toString()

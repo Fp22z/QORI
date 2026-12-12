@@ -14,6 +14,7 @@ perfil = cargar_router("perfil")
 
 
 class RegistroTest(IsolatedAsyncioTestCase):
+    # Verifica que el registro normalice el nombre y el correo enviados a Supabase.
     async def test_hu01_normaliza_los_datos_del_registro(self):
         cliente = AsyncMock()
         cliente.post.return_value = Mock(status_code=200)
@@ -27,6 +28,7 @@ class RegistroTest(IsolatedAsyncioTestCase):
         self.assertEqual(cliente.post.await_args.kwargs["json"]["email"], "ana@example.invalid")
         self.assertEqual(cliente.post.await_args.kwargs["json"]["data"], {"display_name": "Ana"})
 
+    # Verifica que se rechacen correos inválidos y contraseñas cortas antes de llamar a Supabase.
     async def test_hu01_rechaza_correo_y_contrasena_invalidos_antes_de_enviar(self):
         with patch.object(auth.httpx, "AsyncClient") as cliente:
             for correo, contrasena in [("sin-arroba", "Ejemplo1!"), ("ana@example.invalid", "corta")]:
@@ -39,6 +41,7 @@ class RegistroTest(IsolatedAsyncioTestCase):
 
 
 class RecuperacionTest(IsolatedAsyncioTestCase):
+    # Verifica que solicitar recuperación devuelva el mismo mensaje exista o no el correo.
     async def test_hu11_la_respuesta_no_revela_si_el_correo_existe(self):
         cliente = AsyncMock()
         cliente.post.side_effect = [Mock(status_code=200), Mock(status_code=404)]
@@ -55,6 +58,7 @@ class RecuperacionTest(IsolatedAsyncioTestCase):
 
 
 class PerfilTest(TestCase):
+    # Verifica que el perfil autenticado guarde el nombre normalizado y las preferencias recibidas.
     def test_hu12_guarda_nombre_e_idioma_del_usuario_autenticado(self):
         usuario = UUID(int=1)
         datos = perfil.UpdateProfileRequest(display_name="  Ana  ", preferred_language="en", preferred_currency="USD")
@@ -67,6 +71,7 @@ class PerfilTest(TestCase):
         self.assertEqual(guardado.preferred_language, "en")
         self.assertEqual(conexion.execute.call_args.args[1]["user_id"], usuario)
 
+    # Verifica que el modelo rechace un idioma que no está disponible.
     def test_hu12_rechaza_idioma_no_disponible(self):
         with self.assertRaises(ValidationError):
             perfil.UpdateProfileRequest(display_name="Ana", preferred_language="fr", preferred_currency="PEN")

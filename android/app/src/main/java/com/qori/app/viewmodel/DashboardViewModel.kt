@@ -52,6 +52,7 @@ internal class DashboardViewModel(
         private set
     private var consulta: Job? = null
 
+    // Selecciona y actualiza el estado visible con el resultado o el error.
     fun seleccionar(token: String, seleccion: PeriodoDashboard) {
         if (periodo == seleccion) return
         periodo = seleccion
@@ -63,11 +64,13 @@ internal class DashboardViewModel(
         }
     }
 
+    // Edita rango y actualiza el estado visible con el resultado o el error.
     fun editarRango(rango: RangoIndicadores) {
         rangoPersonalizado = rango
         errorFechas = null
     }
 
+    // Aplicar rango y actualiza el estado visible con el resultado o el error.
     fun aplicarRango(token: String) {
         if (rangoPersonalizado.desde > rangoPersonalizado.hasta) {
             errorFechas = "La fecha inicial debe ser anterior o igual a la fecha final."
@@ -77,17 +80,20 @@ internal class DashboardViewModel(
         consultar(token, rangoPersonalizado)
     }
 
+    // Actualiza y actualiza el estado visible con el resultado o el error.
     fun actualizar(token: String) {
         val rango = if (periodo == PeriodoDashboard.PERSONALIZADO) rangoConsultado else rangoMes(periodo)
         consultar(token, rango)
     }
 
+    // Calcula el rango de mes y actualiza el estado visible con el resultado o el error.
     private fun rangoMes(seleccion: PeriodoDashboard): RangoIndicadores {
         val actual = YearMonth.from(hoy())
         val mes = if (seleccion == PeriodoDashboard.MES_ANTERIOR) actual.minusMonths(1) else actual
         return RangoIndicadores(mes.atDay(1), mes.atEndOfMonth())
     }
 
+    // Consulta y actualiza el estado visible con el resultado o el error.
     private fun consultar(token: String, rango: RangoIndicadores) {
         consulta?.cancel()
         rangoConsultado = rango

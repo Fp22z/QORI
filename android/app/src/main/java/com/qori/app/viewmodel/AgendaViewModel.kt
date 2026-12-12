@@ -35,13 +35,16 @@ internal class AgendaViewModel(private val agenda: AgendaRepository) : ViewModel
     var error by mutableStateOf<Int?>(null)
         private set
 
+    // Carga los datos del dominio y publica el resultado o el error de consulta en el estado de pantalla.
     fun cargar(token: String, destino: YearMonth = mes) = ejecutar {
         registros = agenda.consultar(token, destino)
         mes = destino
     }
 
+    // Indica si el calendario puede avanzar sin salir del rango permitido.
     fun puedeAvanzar() = mes < YearMonth.now(zona).plusMonths(12)
 
+    // Carga opciones y actualiza el estado visible con el resultado o el error.
     fun cargarOpciones(token: String, tipo: String) = ejecutar {
         categorias = emptyList()
         cuentas = agenda.cuentas(token)
@@ -51,6 +54,7 @@ internal class AgendaViewModel(private val agenda: AgendaRepository) : ViewModel
     // "HU 32 aquí empieza"
     private var solicitudAnterior: ProgramacionRequest? = null
 
+    // Programa y actualiza el estado visible con el resultado o el error.
     fun programar(
         token: String, cuenta: String?, categoria: String?, tipo: String,
         importe: String, descripcion: String, fecha: String, frecuencia: String,
@@ -88,14 +92,17 @@ internal class AgendaViewModel(private val agenda: AgendaRepository) : ViewModel
     }
 
     // "HU 33 aquí empieza"
+    // Revisa y actualiza el estado visible con el resultado o el error.
     fun revisar(token: String, id: String, confirmar: Boolean, cerrar: () -> Unit) = ejecutar {
         agenda.revisar(token, id, confirmar)
         cerrar()
         registros = agenda.consultar(token, mes)
     }
 
+    // Limpia error y actualiza el estado visible con el resultado o el error.
     fun limpiarError() { error = null }
 
+    // Ejecuta una operación asíncrona y centraliza el manejo de errores del modelo de vista.
     private fun ejecutar(accion: suspend () -> Unit) {
         if (ocupado) return
         ocupado = true

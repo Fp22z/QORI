@@ -13,10 +13,12 @@ import java.util.UUID
 internal class ReservaMetaPendiente(private val directorio: File, private val titular: UUID) {
     private val gson = Gson()
 
+    // Lee la solicitud de reserva guardada para la meta, si existe.
     suspend fun leer(metaId: String): ReservarMetaRequest? = withContext(Dispatchers.IO) {
         synchronized(bloqueo) { leerArchivo(archivo(metaId)) }
     }
 
+    // Guarda la solicitud original y reutiliza la pendiente para evitar duplicados.
     suspend fun preparar(metaId: String, solicitud: ReservarMetaRequest): ReservarMetaRequest =
         withContext(Dispatchers.IO) {
             synchronized(bloqueo) {
@@ -25,6 +27,7 @@ internal class ReservaMetaPendiente(private val directorio: File, private val ti
             }
         }
 
+    // Elimina la reserva pendiente solo si corresponde a la meta y solicitud indicadas.
     suspend fun resolver(metaId: String, solicitud: ReservarMetaRequest) = withContext(Dispatchers.IO) {
         synchronized(bloqueo) {
             val archivo = archivo(metaId)
@@ -32,9 +35,11 @@ internal class ReservaMetaPendiente(private val directorio: File, private val ti
         }
     }
 
+    // Obtiene el archivo seguro asociado a la operación pendiente y al usuario indicado.
     private fun archivo(metaId: String): AtomicFile =
         AtomicFile(File(directorio, "reserva-meta-$titular-${UUID.fromString(metaId)}.json"))
 
+    // Lee y decodifica el estado pendiente almacenado en el archivo local.
     private fun leerArchivo(archivo: AtomicFile): ReservarMetaRequest? {
         val texto = try {
             archivo.readFully().decodeToString()
@@ -53,6 +58,7 @@ internal class ReservaMetaPendiente(private val directorio: File, private val ti
         }
     }
 
+    // Escribe de forma atómica la solicitud de reserva pendiente.
     private fun escribir(archivo: AtomicFile, solicitud: ReservarMetaRequest?) {
         val salida = archivo.startWrite()
         try {

@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
+// Muestra una sección aún pendiente con su título y descripción.
 @Composable
 internal fun SeccionPendienteScreen(titulo: String, descripcion: String) {
     Column(

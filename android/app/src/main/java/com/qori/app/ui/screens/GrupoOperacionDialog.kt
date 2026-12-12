@@ -35,6 +35,7 @@ import com.qori.app.data.model.RecepcionGrupo
 import com.qori.app.viewmodel.GruposViewModel
 import java.util.UUID
 
+// Grupo operacion dialog y presenta la información en el componente de interfaz.
 @Composable
 internal fun GrupoOperacionDialog(
     token: String,
@@ -170,6 +171,7 @@ internal fun GrupoOperacionDialog(
 }
 
 // "HU 29 aquí empieza"
+// Presenta las opciones de cuotas y comunica la selección al diálogo.
 @Composable
 private fun SelectorCuotas(
     miembros: List<ParticipanteGrupo>,

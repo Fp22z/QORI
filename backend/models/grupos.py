@@ -41,6 +41,7 @@ class RegistrarGastoGrupo(SolicitudGrupo):
     cuotas: Annotated[list[CuotaSolicitada], Field(min_length=1)]
     solicitud_id: UUID
 
+    # Comprueba que las cuotas no repitan participantes y respeten el modo de reparto.
     @model_validator(mode="after")
     def validar_cuotas(self):
         ids = {cuota.participante_id for cuota in self.cuotas}

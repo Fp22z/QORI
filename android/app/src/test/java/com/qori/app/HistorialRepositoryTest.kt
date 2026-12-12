@@ -23,6 +23,7 @@ import java.math.BigDecimal
 import java.time.LocalDate
 
 class HistorialRepositoryTest {
+    // Verifica el comportamiento: envía filtros por get y lee importe sin perder precision.
     @Test
     fun enviaFiltrosPorGetYLeeImporteSinPerderPrecision() = runBlocking {
         val filtros = FiltrosHistorial("EXPENSE", CUENTA, LocalDate.parse(DIA), LocalDate.parse(DIA))
@@ -44,6 +45,7 @@ class HistorialRepositoryTest {
         assertEquals(BigDecimal("900719925474099.01"), resultado.movimientos.single().amount)
     }
 
+    // Verifica el comportamiento: envía el cursor sin pedir las cuentas otra vez.
     @Test
     fun enviaElCursorSinPedirLasCuentasOtraVez() = runBlocking {
         val (repo, solicitudes) = escenario(200, pagina("", cuentas = "null"))
@@ -58,6 +60,7 @@ class HistorialRepositoryTest {
         assertNull(resultado.siguiente)
     }
 
+    // Verifica el comportamiento: admite historial vacío y rechaza respuestas incompletas.
     @Test
     fun admiteHistorialVacioYRechazaRespuestasIncompletas() = runBlocking {
         val (vacio, _) = escenario(200, pagina(""))
@@ -74,6 +77,7 @@ class HistorialRepositoryTest {
         }
     }
 
+    // Verifica el comportamiento: propaga los códigos 401 y 503.
     @Test
     fun propagaLosCodigos401Y503() = runBlocking {
         for (codigo in listOf(401, 503)) {
@@ -87,6 +91,7 @@ class HistorialRepositoryTest {
         }
     }
 
+    // Prepara o comprueba el escenario de prueba para escenario.
     private fun escenario(codigo: Int, body: String): Pair<HistorialRepository, List<Request>> {
         val solicitudes = mutableListOf<Request>()
         val cliente = OkHttpClient.Builder().addInterceptor { cadena ->
@@ -102,6 +107,7 @@ class HistorialRepositoryTest {
         return HistorialRepository(retrofit.create(ApiService::class.java)) to solicitudes
     }
 
+    // Prepara o comprueba el escenario de prueba para pagina.
     private fun pagina(items: String, cursor: String = "null", cuentas: String = "[]") =
         """{"items":[$items],"next_cursor":$cursor,"accounts":$cuentas}"""
 

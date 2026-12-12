@@ -41,6 +41,7 @@ import com.qori.app.viewmodel.MovementCorrectionViewModel
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
+// Compone la pantalla de edición de movimientos con el estado disponible y conecta las acciones del usuario.
 @Composable
 internal fun EditMovementScreen(
     token: String,

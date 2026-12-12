@@ -30,6 +30,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 // "HU 32 aquí empieza"
+// Programación dialog y presenta la información en el componente de interfaz.
 @Composable
 internal fun ProgramacionDialog(token: String, modelo: AgendaViewModel, cerrar: () -> Unit) {
     var tipo by rememberSaveable { mutableStateOf("EXPENSE") }
@@ -104,6 +105,7 @@ internal fun ProgramacionDialog(token: String, modelo: AgendaViewModel, cerrar: 
     )
 }
 
+// Presenta una opción de programación de agenda y permite seleccionarla.
 @Composable
 internal fun OpcionAgenda(
     etiqueta: String, seleccion: String?, opciones: List<Pair<String, String>>,

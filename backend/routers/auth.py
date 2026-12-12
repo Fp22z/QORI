@@ -24,6 +24,7 @@ class RegistroUsuario(BaseModel):
 
 
 # HU01 - Registro de usuarios
+# Registra al usuario en Supabase tras normalizar y validar sus datos.
 @router.post("/auth/registro")
 async def registrar_usuario(datos: RegistroUsuario):
 
@@ -122,6 +123,7 @@ class LoginUsuario(BaseModel):
     contrasena: str
 
 
+# Autentica las credenciales y devuelve los tokens y datos básicos de la sesión.
 @router.post("/auth/login")
 async def iniciar_sesion(datos: LoginUsuario):
 
@@ -199,6 +201,7 @@ async def iniciar_sesion(datos: LoginUsuario):
 
 from fastapi import Header
 
+# Cierra en Supabase la sesión indicada por el token Bearer.
 @router.post("/auth/logout")
 async def cerrar_sesion(
     authorization: str = Header(...)
@@ -247,6 +250,7 @@ async def cerrar_sesion(
 
 # HU04 - Identificación del usuario autenticado
 
+# Valida el token Bearer con Supabase y extrae la identidad del usuario.
 async def obtener_usuario(authorization: str):
 
     if not authorization.startswith("Bearer "):
@@ -283,6 +287,7 @@ async def obtener_usuario(authorization: str):
     return {"user_id": usuario["id"], "correo": usuario.get("email", ""), "datos_auth": usuario}
 
 
+# Devuelve la identidad autenticada y el nombre e idioma de su perfil.
 @router.get("/auth/me")
 async def consultar_usuario(authorization: str = Header(...)):
     usuario = await obtener_usuario(authorization)

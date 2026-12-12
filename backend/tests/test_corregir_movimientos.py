@@ -15,11 +15,13 @@ from fastapi.testclient import TestClient
 from test_movimientos import movimientos
 
 
+# Convierte un entero en una cadena UUID determinista para las pruebas.
 def uid(n):
     return str(UUID(int=n))
 
 
 class MovimientosConDatos(unittest.TestCase):
+    # Prepara movimientos y cuentas SQLite junto con el cliente de prueba.
     def setUp(self):
         self.sql = sqlite3.connect(":memory:", check_same_thread=False)
         self.sql.row_factory = sqlite3.Row
@@ -64,17 +66,20 @@ class MovimientosConDatos(unittest.TestCase):
         self.cliente = TestClient(self.app)
         self.addCleanup(self.cliente.close)
 
+    # Proporciona una conexión simulada protegida por el bloqueo de prueba.
     @contextmanager
     def conectar(self):
         with self.lock:
             yield self
 
+    # Simula una transacción serializada, ya que SQLite no implementa FOR UPDATE.
     @contextmanager
     def transaccion(self):
         # Simula la exclusión de las filas. SQLite no ejecuta FOR UPDATE.
         with self.lock, self.sql:
             yield self
 
+    # Ejecuta la consulta simulada y adapta UUID, fechas e importes a sus tipos.
     def execute(self, sentencia, params=None):
         sql = str(sentencia)
         if "SET TRANSACTION" in sql:
@@ -101,9 +106,11 @@ class MovimientosConDatos(unittest.TestCase):
             filas.append(datos)
         return Resultado(filas)
 
+    # Construye la ruta de corrección para el movimiento indicado.
     def ruta(self, n):
         return f"/movimientos/{uid(n)}/correccion"
 
+    # Obtiene los datos actuales del movimiento y aplica cambios opcionales.
     def datos(self, n=11, **cambios):
         detalle = self.cliente.get(self.ruta(n))
         self.assertEqual(detalle.status_code, 200, detalle.text)
@@ -111,12 +118,14 @@ class MovimientosConDatos(unittest.TestCase):
         self.assertEqual(datos["account"]["id"], uid(1))
         return {k: datos[k] for k in ("revision", "category_id", "occurred_on", "amount")} | cambios
 
+    # Calcula el saldo disponible de la cuenta de prueba.
     def saldo(self):
         return self.execute(movimientos.AVAILABLE_BALANCE_SQL, {
             "user_id": uid(100), "account_id": uid(1)
         }).scalar_one()
 
 class CorregirMovimientosTest(MovimientosConDatos):
+    # Verifica que corregir un ingreso conserve identidad, confirmación e historial.
     def test_corrige_ingreso_conservando_identidad_confirmacion_e_historial(self):
         self.assertEqual(self.saldo(), 35)
         datos = self.datos(amount="45", category_id=uid(6), occurred_on="2024-02-01")
@@ -134,11 +143,13 @@ class CorregirMovimientosTest(MovimientosConDatos):
             (uid(11), "45", "Otra"), (uid(12), "20", "Alimentos")
         ])
 
+    # Verifica que un gasto pueda corregirse hasta consumir el saldo disponible exacto.
     def test_corrige_gasto_por_diferencia_hasta_saldo_disponible_cero(self):
         respuesta = self.cliente.patch(self.ruta(12), json=self.datos(12, amount="55"))
         self.assertEqual(respuesta.status_code, 200, respuesta.text)
         self.assertEqual(self.saldo(), 0)
 
+    # Verifica que los cambios que excedan el saldo disponible se rechacen sin escribir.
     def test_rechaza_incremento_de_gasto_o_reduccion_de_ingreso_insuficiente(self):
         for n, importe in ((12, "56"), (11, "14")):
             respuesta = self.cliente.patch(self.ruta(n), json=self.datos(n, amount=importe))
@@ -147,6 +158,7 @@ class CorregirMovimientosTest(MovimientosConDatos):
         self.assertEqual(self.saldo(), 35)
         self.assertEqual(self.escrituras, 0)
 
+    # Verifica que no se corrijan movimientos ajenos, incompatibles o de cuentas archivadas.
     def test_rechaza_otro_titular_movimientos_incompatibles_y_cuenta_archivada(self):
         datos = self.datos(amount="42")
         self.app.dependency_overrides[movimientos.require_user_id] = lambda: UUID(uid(200))
@@ -165,6 +177,7 @@ class CorregirMovimientosTest(MovimientosConDatos):
         self.assertEqual(self.cliente.patch(self.ruta(11), json=datos).status_code, 409)
         self.assertEqual(self.escrituras, 0)
 
+    # Verifica la categoría, fecha e importe y que la cuenta original no se pueda cambiar.
     def test_valida_categoria_fecha_importe_y_cuenta_fija(self):
         for cambio in (
             {"category_id": uid(3)}, {"category_id": uid(4)}, {"category_id": uid(5)},
@@ -175,6 +188,7 @@ class CorregirMovimientosTest(MovimientosConDatos):
             self.assertEqual(self.cliente.patch(self.ruta(11), json=datos).status_code, 422, cambio)
         self.assertEqual(self.escrituras, 0)
 
+    # Verifica que los reintentos no repitan cambios y las revisiones obsoletas no sobrescriban.
     def test_reintento_no_reaplica_y_revision_obsoleta_no_sobrescribe(self):
         primero = self.datos(amount="40")
         self.assertEqual(self.cliente.patch(self.ruta(11), json=primero).status_code, 200)
@@ -186,9 +200,11 @@ class CorregirMovimientosTest(MovimientosConDatos):
         self.assertEqual(self.saldo(), 26)
         self.assertEqual(self.escrituras, 2)
 
+    # Verifica que dos correcciones con la misma revisión solo permitan guardar una.
     def test_correcciones_concurrentes_con_la_misma_revision(self):
         datos = self.datos()
         with ThreadPoolExecutor(max_workers=2) as executor:
+            # Envía una corrección con el importe indicado usando la misma revisión.
             def guardar(importe):
                 return self.cliente.patch(self.ruta(11), json={**datos, "amount": importe}).status_code
             estados = list(executor.map(guardar, ("40", "45")))
@@ -196,9 +212,11 @@ class CorregirMovimientosTest(MovimientosConDatos):
         self.assertEqual(self.escrituras, 1)
 
 
+    # Verifica que correcciones concurrentes de cuentas compartan el saldo disponible.
     def test_correcciones_de_movimientos_distintos_comparten_el_saldo_disponible(self):
         solicitudes = [(11, self.datos(11, amount="25")), (12, self.datos(12, amount="40"))]
 
+        # Envía una corrección a la ruta del movimiento recibido.
         def guardar(solicitud):
             n, datos = solicitud
             return self.cliente.patch(self.ruta(n), json=datos).status_code
@@ -211,20 +229,26 @@ class CorregirMovimientosTest(MovimientosConDatos):
 
 
 class Resultado:
+    # Conserva las filas que devolverá la consulta simulada.
     def __init__(self, filas):
         self.filas = filas
 
+    # Devuelve este resultado como mappings de SQLAlchemy.
     def mappings(self):
         return self
 
+    # Devuelve todas las filas simuladas.
     def all(self):
         return self.filas
 
+    # Devuelve la primera fila o None si está vacío.
     def one_or_none(self):
         return self.filas[0] if self.filas else None
 
+    # Devuelve el primer valor escalar o None si no hay fila.
     def scalar_one_or_none(self):
         return self.scalar_one() if self.filas else None
 
+    # Devuelve el primer valor de la primera fila simulada.
     def scalar_one(self):
         return next(iter(self.filas[0].values()))

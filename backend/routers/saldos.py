@@ -53,10 +53,12 @@ BALANCE_SQL = f"""
 """
 
 
+# Construye el saldo disponible restando las reservas del saldo registrado.
 def to_balance(row) -> AccountBalance:
     return AccountBalance(**row, available_balance=row["registered_balance"] - row["reserved_balance"])
 
 
+# Lista saldos por cuenta y calcula totales separados por moneda.
 @router.get("/saldos", response_model=BalancesResponse)
 def list_balances(user_id: UUID = Depends(require_user_id)):
     try:
@@ -77,6 +79,7 @@ def list_balances(user_id: UUID = Depends(require_user_id)):
     return BalancesResponse(accounts=accounts, totals=list(totals.values()))
 
 
+# Devuelve el saldo de una cuenta propia o un 404 si no está disponible.
 @router.get("/saldos/{account_id}", response_model=AccountBalance)
 def account_balance(account_id: UUID, user_id: UUID = Depends(require_user_id)):
     try:
@@ -106,6 +109,7 @@ class PeriodIndicatorsResponse(BaseModel):
     indicadores: list[PeriodCurrencyIndicators]
 
 
+# Calcula ingresos, gastos, balance y cantidad de movimientos del periodo.
 @router.get("/indicadores", response_model=PeriodIndicatorsResponse)
 def period_indicators(desde: date, hasta: date, user_id: UUID = Depends(require_user_id)):
     if desde > hasta:

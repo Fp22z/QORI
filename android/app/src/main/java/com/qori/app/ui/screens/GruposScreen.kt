@@ -40,6 +40,7 @@ import java.time.format.FormatStyle
 internal enum class AccionGrupo { CREAR, INVITAR, GASTO, LIQUIDAR, RECIBIR }
 
 // "HU 27 aquí empieza"
+// Compone la pantalla de grupos con el estado disponible y conecta las acciones del usuario.
 @Composable
 internal fun GruposScreen(token: String, modelo: GruposViewModel, volverInicio: () -> Unit) {
     var accion by remember { mutableStateOf<AccionGrupo?>(null) }

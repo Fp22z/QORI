@@ -30,6 +30,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 
 class VerificacionConfirmacionTest {
 
+    // Verifica el comportamiento: confirma solo un movimiento registrado y confirmado del tipo solicitado.
     @Test
     fun confirmaSoloUnMovimientoRegistradoYConfirmadoDelTipoSolicitado() = runBlocking {
         for (tipo in tipos) {
@@ -44,6 +45,7 @@ class VerificacionConfirmacionTest {
         }
     }
 
+    // Verifica el comportamiento: indeterminado conserva los datos y una consulta manual usa la misma clave.
     @Test
     fun indeterminadoConservaLosDatosYUnaConsultaManualUsaLaMismaClave() = runBlocking {
         for (tipo in tipos) {
@@ -61,6 +63,7 @@ class VerificacionConfirmacionTest {
         }
     }
 
+    // Verifica el comportamiento: PENdiente y cancelado no se tratan como confirmados.
     @Test
     fun pendienteYCanceladoNoSeTratanComoConfirmados() = runBlocking {
         for (tipo in tipos) {
@@ -76,6 +79,7 @@ class VerificacionConfirmacionTest {
         }
     }
 
+    // Verifica el comportamiento: rechaza un uuid inválido o una respuesta de otro tipo.
     @Test
     fun rechazaUnUuidInvalidoOUnaRespuestaDeOtroTipo() = runBlocking {
         for (tipo in tipos) {
@@ -93,6 +97,7 @@ class VerificacionConfirmacionTest {
         }
     }
 
+    // Verifica el comportamiento: HTTP 401 y 500 muestran error y conservan el PENdiente.
     @Test
     fun http401Y500MuestranErrorYConservanElPendiente() = runBlocking {
         for (tipo in tipos) {
@@ -108,6 +113,7 @@ class VerificacionConfirmacionTest {
         }
     }
 
+    // Verifica el comportamiento: pérdida de conexión conserva el request id y solo intenta el get.
     @Test
     fun perdidaDeConexionConservaElRequestIdYSoloIntentaElGet() = runBlocking {
         for (tipo in tipos) {
@@ -121,6 +127,7 @@ class VerificacionConfirmacionTest {
         }
     }
 
+    // Verifica el comportamiento: respuesta tardia no resuelve ni publica resultados para otro PENdiente.
     @Test
     fun respuestaTardiaNoResuelveNiPublicaResultadosParaOtroPendiente() = runBlocking {
         for (tipo in tipos) {
@@ -194,6 +201,7 @@ class VerificacionConfirmacionTest {
             if (tipo == "INCOME") IncomeRepository(api)::verificarConfirmacion
             else ExpenseRepository(api)::verificarConfirmacion
 
+        // Consulta la confirmación y espera la respuesta controlada por la prueba.
         suspend fun verificar(antesDeEntregar: suspend () -> Unit = {}) =
             verificarPendiente(
                 requestId = checkNotNull(pendiente).requestId,
@@ -215,12 +223,14 @@ class VerificacionConfirmacionTest {
                 }
             ).also { if (it?.confirmada == true) pendiente = null }
 
+        // Comprueba que la solicitud pendiente conserva todos sus datos.
         fun comprobarPendienteIntacto() {
             assertEquals(original, pendiente)
             assertEquals(original, guardada)
             assertTrue(resoluciones.isEmpty())
         }
 
+        // Comprueba que la cantidad de consultas GET coincide con la esperada.
         fun comprobarSoloGets(cantidad: Int) {
             assertEquals(cantidad, solicitudes.size)
             for (solicitud in solicitudes) {
@@ -238,6 +248,7 @@ class VerificacionConfirmacionTest {
         const val OTRA_CONFIRMACION = "00000000-0000-4000-8000-000000000002"
         const val MOVIMIENTO = "00000000-0000-4000-8000-000000000003"
 
+        // Crea una respuesta de confirmación registrada para el tipo de movimiento indicado.
         fun registrado(tipo: String) = ConfirmacionResponse("REGISTRADO", MOVIMIENTO, "CONFIRMED", tipo)
     }
 }

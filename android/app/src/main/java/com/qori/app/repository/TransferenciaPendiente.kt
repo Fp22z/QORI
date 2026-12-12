@@ -11,8 +11,11 @@ import java.io.IOException
 import java.util.UUID
 
 internal interface TransferPendingStore {
+    // Define cómo recuperar la solicitud de transferencia pendiente, si existe.
     suspend fun leer(): TransferRequest?
+    // Define cómo conservar la solicitud original para prevenir envíos duplicados.
     suspend fun preparar(solicitud: TransferRequest): Pair<TransferRequest, Boolean>
+    // Define cómo eliminar la solicitud pendiente tras resolver su resultado.
     suspend fun resolver(requestId: String): Boolean
 }
 
@@ -20,11 +23,13 @@ internal class TransferenciaPendiente(directorio: File, titular: UUID) : Transfe
     private val archivo = AtomicFile(File(directorio, "confirmacion-TRANSFERENCIA-$titular.json"))
     private val gson = Gson()
 
+    // Lee de forma sincronizada la solicitud de transferencia guardada.
     override suspend fun leer(): TransferRequest? = withContext(Dispatchers.IO) {
         synchronized(bloqueo) { leerArchivo() }
     }
 
     // Escribe antes del POST. Un archivo existente siempre se considera un intento incierto.
+    // Persiste la solicitud original y detecta si debe reutilizarse un intento incierto.
     override suspend fun preparar(solicitud: TransferRequest): Pair<TransferRequest, Boolean> =
         withContext(Dispatchers.IO) {
             synchronized(bloqueo) {
@@ -37,6 +42,7 @@ internal class TransferenciaPendiente(directorio: File, titular: UUID) : Transfe
             }
         }
 
+    // Elimina la solicitud pendiente solo cuando coincide el identificador.
     override suspend fun resolver(requestId: String): Boolean = withContext(Dispatchers.IO) {
         synchronized(bloqueo) {
             if (leerArchivo()?.requestId != requestId) return@synchronized false
@@ -45,6 +51,7 @@ internal class TransferenciaPendiente(directorio: File, titular: UUID) : Transfe
         }
     }
 
+    // Lee y decodifica el estado pendiente almacenado en el archivo local.
     private fun leerArchivo(): TransferRequest? {
         val texto = try {
             archivo.readFully().decodeToString()
@@ -65,6 +72,7 @@ internal class TransferenciaPendiente(directorio: File, titular: UUID) : Transfe
         }
     }
 
+    // Serializa y guarda la solicitud pendiente de forma atómica.
     private fun escribir(solicitud: TransferRequest?) {
         val salida = archivo.startWrite()
         try {

@@ -17,11 +17,13 @@ from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 
 
+# Carga el router de movimientos con dependencias externas sustituidas.
 def cargar_movimientos():
     ruta = Path(__file__).resolve().parents[1] / "routers" / "movimientos.py"
     spec = importlib.util.spec_from_file_location("movimientos_bajo_prueba", ruta)
     modulo = importlib.util.module_from_spec(spec)
 
+    # Impide que la prueba consulte una sesión real de Supabase.
     def sin_sesion_real():
         raise AssertionError("Estas pruebas no usan Supabase")
 
@@ -36,11 +38,13 @@ def cargar_movimientos():
 movimientos = cargar_movimientos()
 
 
+# Prepara una respuesta simulada con el valor escalar indicado.
 def escalar(valor):
     return Mock(**{"scalar_one.return_value": valor, "scalar_one_or_none.return_value": valor})
 
 
 class RegistroGastosTest(unittest.TestCase):
+    # Inicializa identificadores y fecha base para probar el registro de gastos.
     def setUp(self):
         self.usuario_id = uuid4()
         self.cuenta_id = uuid4()
@@ -48,12 +52,14 @@ class RegistroGastosTest(unittest.TestCase):
         self.movimiento_id = uuid4()
         self.apertura = date(2020, 1, 1)
 
+    # Construye una solicitud de gasto con el importe indicado.
     def gasto(self, importe):
         return movimientos.CreateExpenseRequest(
             account_id=self.cuenta_id, category_id=self.categoria_id,
             occurred_on=self.apertura, amount=Decimal(importe), request_id=uuid4(),
         )
 
+    # Crea un motor y conexión simulados con las respuestas SQL recibidas.
     def motor_simulado(self, *respuestas):
         motor = Mock()
         contexto = MagicMock()
@@ -62,6 +68,7 @@ class RegistroGastosTest(unittest.TestCase):
         conexion.execute.side_effect = respuestas
         return motor, conexion
 
+    # Registra un gasto con saldo simulado y devuelve la respuesta y consultas.
     def registrar_con_saldo(self, gasto, saldo):
         motor, conexion = self.motor_simulado(
             None, None, Mock(**{"mappings.return_value.one_or_none.return_value": None}),
@@ -72,6 +79,7 @@ class RegistroGastosTest(unittest.TestCase):
             respuesta = movimientos.create_expense(gasto, self.usuario_id)
         return respuesta, conexion.execute.call_args_list
 
+    # Verifica que un gasto se registre cuando el saldo cubre el importe, incluso exacto.
     def test_registra_si_el_saldo_es_suficiente_o_exacto(self):
         for importe in ("70.00", "100.00"):
             with self.subTest(importe=importe):
@@ -86,6 +94,7 @@ class RegistroGastosTest(unittest.TestCase):
                 self.assertEqual(parametros, {"account_id": self.cuenta_id, "user_id": self.usuario_id})
                 self.assertIn("INSERT INTO qori.transactions", str(consultas[6].args[0]))
 
+    # Verifica que un gasto superior al saldo se rechace sin insertar movimientos.
     def test_rechaza_saldo_insuficiente_sin_insertar(self):
         motor, conexion = self.motor_simulado(
             None, None, Mock(**{"mappings.return_value.one_or_none.return_value": None}),
@@ -98,6 +107,7 @@ class RegistroGastosTest(unittest.TestCase):
         self.assertEqual(error.exception.detail["code"], "SALDO_INSUFICIENTE")
         self.assertEqual(conexion.execute.call_count, 6)
 
+    # Verifica que un reintento devuelva el movimiento existente sin consultar el saldo.
     def test_reintento_devuelve_id_existente_sin_consultar_saldo(self):
         gasto = self.gasto("100.00")
         datos = f"EXPENSE|{gasto.account_id}|{gasto.category_id}|{gasto.occurred_on}|{gasto.amount:.2f}"
@@ -111,6 +121,7 @@ class RegistroGastosTest(unittest.TestCase):
         self.assertEqual(respuesta.id, self.movimiento_id)
         self.assertEqual(conexion.execute.call_count, 3)
 
+    # Verifica que el saldo incluya solo movimientos confirmados y reservas activas propias.
     def test_formula_usa_confirmados_y_reservas_activas(self):
         _, consultas = self.registrar_con_saldo(self.gasto("10"), Decimal("117"))
         sql = str(consultas[5].args[0]).replace("qori.", "")
@@ -138,12 +149,14 @@ class RegistroGastosTest(unittest.TestCase):
             }).fetchone()
         self.assertEqual(saldo, 117)
 
+    # Verifica que dos gastos simultáneos compartan el bloqueo y no gasten el mismo saldo.
     def test_dos_gastos_simulados_comparten_el_bloqueo_de_cuenta(self):
         saldo = Decimal("100")
         bloqueo = Lock()
         antes_del_bloqueo = Barrier(2)
         insertados = []
 
+        # Simula una transacción que mantiene el bloqueo de la cuenta hasta finalizar.
         @contextmanager
         def transaccion():
             nonlocal saldo
@@ -151,6 +164,7 @@ class RegistroGastosTest(unittest.TestCase):
             cuenta_bloqueada = False
             importe = None
 
+            # Simula cada consulta, el bloqueo y la inserción del gasto.
             def ejecutar(sentencia, parametros=None):
                 nonlocal cuenta_bloqueada, importe
                 sql = str(sentencia)
@@ -182,6 +196,7 @@ class RegistroGastosTest(unittest.TestCase):
                 if cuenta_bloqueada:
                     bloqueo.release()
 
+        # Envía el gasto y devuelve el código de respuesta o el rechazo por saldo.
         def enviar(gasto):
             try:
                 movimientos.create_expense(gasto, self.usuario_id)
@@ -200,6 +215,7 @@ class RegistroGastosTest(unittest.TestCase):
 
 
 class ConsultaConfirmacionesTest(unittest.TestCase):
+    # Prepara cliente, identidad y conexión para consultar confirmaciones.
     def setUp(self):
         self.usuario_id = uuid4()
         self.request_id = uuid4()
@@ -223,9 +239,10 @@ class ConsultaConfirmacionesTest(unittest.TestCase):
         parche.start()
         self.addCleanup(parche.stop)
 
+    # Crea una fila UUID determinista para las respuestas de prueba.
     def simular_fila(self, titular, estado="CONFIRMED", tipo="EXPENSE"):
+        # Ejecuta la consulta real sobre una fila sintética sin tablas persistentes.
         def ejecutar(sentencia, parametros):
-            # Ejecuta el SELECT real contra una fila sintética, sin crear tablas.
             datos = """
                 WITH transactions(user_id, idempotency_key, id, status, type) AS (
                     VALUES (:titular_fixture, :clave_fixture, :id_fixture, :estado_fixture, :tipo_fixture)
@@ -241,6 +258,7 @@ class ConsultaConfirmacionesTest(unittest.TestCase):
                 "estado_fixture": estado,
                 "tipo_fixture": tipo,
             }
+            # Ejecuta el SELECT real contra una fila sintética, sin crear tablas.
             with closing(sqlite3.connect(":memory:")) as conexion:
                 conexion.row_factory = sqlite3.Row
                 fila = conexion.execute(datos + sql, parametros_sql).fetchone()
@@ -249,6 +267,7 @@ class ConsultaConfirmacionesTest(unittest.TestCase):
 
         self.conexion.execute.side_effect = ejecutar
 
+    # Verifica que una clave propia registrada devuelva ID, estado y tipo.
     def test_consulta_confirmacion_registrada(self):
         self.simular_fila(self.usuario_id)
         respuesta = self.client.get(self.ruta)
@@ -259,6 +278,7 @@ class ConsultaConfirmacionesTest(unittest.TestCase):
             "estado": "CONFIRMED", "tipo": "EXPENSE",
         })
 
+    # Verifica que una clave inexistente se informe como indeterminada.
     def test_clave_inexistente_es_indeterminada(self):
         self.simular_fila(self.usuario_id)
         respuesta = self.client.get(f"/movimientos/confirmaciones/{uuid4()}")
@@ -266,6 +286,7 @@ class ConsultaConfirmacionesTest(unittest.TestCase):
         self.assertEqual(respuesta.status_code, 200)
         self.assertEqual(respuesta.json(), self.indeterminado)
 
+    # Verifica que la clave de otro usuario no revele una confirmación registrada.
     def test_clave_de_otro_usuario_es_indeterminada(self):
         self.simular_fila(uuid4())
         respuesta = self.client.get(self.ruta)
@@ -273,6 +294,7 @@ class ConsultaConfirmacionesTest(unittest.TestCase):
         self.assertEqual(respuesta.status_code, 200)
         self.assertEqual(respuesta.json(), self.indeterminado)
 
+    # Verifica que la respuesta conserve el estado y tipo almacenados.
     def test_conserva_estado_y_tipo_reales(self):
         for estado, tipo in (("PENDING", "INCOME"), ("CANCELLED", "EXPENSE")):
             with self.subTest(estado=estado, tipo=tipo):
@@ -285,12 +307,14 @@ class ConsultaConfirmacionesTest(unittest.TestCase):
                     "estado": estado, "tipo": tipo,
                 })
 
+    # Verifica que un UUID inválido produzca 422 sin consultar la base.
     def test_uuid_incorrecto_devuelve_422_sin_consultar(self):
         respuesta = self.client.get("/movimientos/confirmaciones/no-es-un-uuid")
 
         self.assertEqual(respuesta.status_code, 422)
         self.motor.connect.assert_not_called()
 
+    # Verifica que la consulta use un único SELECT parametrizado y no abra transacción.
     def test_get_ejecuta_solo_un_select_parametrizado(self):
         self.simular_fila(self.usuario_id)
         respuesta = self.client.get(self.ruta)

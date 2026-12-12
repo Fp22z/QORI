@@ -9,14 +9,17 @@ from services.errores import MovimientoRechazado
 from services.saldos import AVAILABLE_BALANCE_SQL
 
 
+# Devuelve la fecha actual según la zona horaria de Lima.
 def hoy_lima():
     return datetime.now(ZoneInfo("America/Lima")).date()
 
 
+# Genera una huella estable de los datos usados para reconocer reintentos.
 def huella_movimiento(*datos):
     return sha256(dumps(datos, default=str, ensure_ascii=False).encode()).hexdigest()
 
 
+# Busca un movimiento previo y rechaza la clave si corresponde a otros datos.
 def movimiento_previo(conexion, usuario, clave, huella):
     movimiento = conexion.execute(text("""
         SELECT id, request_hash FROM qori.transactions
@@ -27,6 +30,7 @@ def movimiento_previo(conexion, usuario, clave, huella):
     return movimiento["id"] if movimiento is not None else None
 
 
+# Valida y bloquea la cuenta y la categoría antes de registrar un movimiento.
 def cuenta_del_movimiento(conexion, usuario, cuenta, categoria, tipo, fecha, moneda=None):
     datos = conexion.execute(text("""
         SELECT currency, opening_on FROM qori.accounts
@@ -50,6 +54,7 @@ def cuenta_del_movimiento(conexion, usuario, cuenta, categoria, tipo, fecha, mon
     return datos["currency"]
 
 
+# Inserta un movimiento confirmado y verifica el saldo disponible si es un gasto.
 def guardar_movimiento(conexion, usuario, cuenta, categoria, tipo, importe, fecha,
                         descripcion, origen, clave, huella):
     if tipo == "EXPENSE":

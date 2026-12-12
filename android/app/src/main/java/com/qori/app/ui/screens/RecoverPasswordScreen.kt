@@ -21,6 +21,7 @@ import com.qori.app.viewmodel.RecoveryViewModel
 // HU11 - Recuperar contraseña
 // Paso 1: correo → Supabase envía un código. Paso 2: código + nueva contraseña.
 // onListo regresa al inicio de sesión para entrar con la nueva contraseña.
+// Compone la pantalla de recuperación de contraseña con el estado disponible y conecta las acciones del usuario.
 @Composable
 fun RecoverPasswordScreen(onBack: () -> Unit, onListo: () -> Unit) {
     val recoveryViewModel: RecoveryViewModel = viewModel()

@@ -12,14 +12,17 @@ class AuthRepository(
     private val apiService: ApiService = RetrofitClient.apiService
 ) {
 
+    // Autentica al usuario y devuelve la respuesta de inicio de sesión.
     suspend fun iniciarSesion(datos: LoginRequest): Response<LoginResponse> {
         return apiService.iniciarSesion(datos).awaitResponse()
     }
 
+    // Obtiene usuario desde el repositorio y procesa la respuesta del servicio.
     suspend fun obtenerUsuario(token: String): Response<UsuarioResponse> {
         return apiService.obtenerUsuario("Bearer $token").awaitResponse()
     }
 
+    // Cierra sesión desde el repositorio y procesa la respuesta del servicio.
     suspend fun cerrarSesion(token: String): Response<Map<String, String>> {
         return apiService.cerrarSesion("Bearer $token").awaitResponse()
     }

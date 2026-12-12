@@ -24,6 +24,7 @@ import java.time.YearMonth
 import java.util.Locale
 
 // "HU 23 aquí empieza"
+// Ejecucion presupuesto dialog y presenta la información en el componente de interfaz.
 @Composable
 internal fun EjecucionPresupuestoDialog(
     presupuesto: PresupuestoResponse,

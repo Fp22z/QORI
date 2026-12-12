@@ -20,12 +20,15 @@ class ConfirmacionAnteriorViewModel(
     private val fecha = if (esGasto) "expenseDate" else "retryDate"
     private val importe = if (esGasto) "expenseAmount" else "retryAmount"
 
+    // Comprueba si existe PENdiente de cuenta y actualiza el estado visible con el resultado o el error.
     fun tienePendienteDeCuenta(cuentaId: String): Boolean =
         estado.get<Boolean>(pendiente) == true && estado.get<String>(cuenta).equals(cuentaId, ignoreCase = true)
 
+    // Comprueba si existe PENdiente de categoría y actualiza el estado visible con el resultado o el error.
     fun tienePendienteDeCategoria(categoriaId: String): Boolean =
         estado.get<Boolean>(pendiente) == true && estado.get<String>(categoria).equals(categoriaId, ignoreCase = true)
 
+    // Recupera los datos de confirmación anteriores para completar los campos del formulario.
     suspend fun recuperar(
         cuentasDelUsuario: List<AccountResponse>,
         confirmaciones: ConfirmacionesPendientes
@@ -53,6 +56,7 @@ class ConfirmacionAnteriorViewModel(
         return actual
     }
 
+    // Lee campo y actualiza el estado visible con el resultado o el error.
     private fun leerCampo(clave: String): String {
         return estado.get<String>(clave)?.takeIf { it.isNotBlank() }
             ?: throw IOException("La confirmación anterior está incompleta.")

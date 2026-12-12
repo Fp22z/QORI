@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import com.qori.app.data.model.AccountResponse
 import com.qori.app.viewmodel.TransferViewModel
 
+// Compone la pantalla de transferencias con el estado disponible y conecta las acciones del usuario.
 @Composable
 internal fun TransferScreen(token: String, onBack: () -> Unit, onSaved: () -> Unit, modelo: TransferViewModel) {
     var origenId by remember { mutableStateOf<String?>(null) }
@@ -93,6 +94,7 @@ internal fun TransferScreen(token: String, onBack: () -> Unit, onSaved: () -> Un
     }
 }
 
+// Permite elegir la cuenta de origen o destino de una transferencia.
 @Composable
 private fun ElegirCuentaTransferencia(
     titulo: String,

@@ -29,6 +29,7 @@ import com.qori.app.viewmodel.ReservasMetaViewModel
 import java.text.NumberFormat
 
 // "HU 25 aquí empieza"
+// Reserva meta dialog y presenta la información en el componente de interfaz.
 @Composable
 internal fun ReservaMetaDialog(
     token: String,

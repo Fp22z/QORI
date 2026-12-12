@@ -22,6 +22,7 @@ import java.util.Locale
 // HU10 - Consultar saldos
 // Muestra por moneda y por cuenta: saldo registrado (IND07), reservado en metas y disponible (IND08).
 // Solo cuentan los movimientos confirmados. Soles y dólares nunca se suman.
+// Compone la pantalla de saldos con el estado disponible y conecta las acciones del usuario.
 @Composable
 fun BalancesScreen(
     token: String,
@@ -104,6 +105,7 @@ fun BalancesScreen(
     }
 }
 
+// Muestra una fila de saldo con el formato y énfasis indicados.
 @Composable
 private fun BalanceRow(label: String, value: String, bold: Boolean = false) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -112,6 +114,7 @@ private fun BalanceRow(label: String, value: String, bold: Boolean = false) {
     }
 }
 
+// Convierte el tipo de cuenta en la etiqueta visible correspondiente.
 @Composable
 private fun accountTypeName(type: String): String = when (type) {
     "CASH" -> stringResource(R.string.ui_efectivo)
@@ -120,6 +123,7 @@ private fun accountTypeName(type: String): String = when (type) {
     else -> type
 }
 
+// Formatea el saldo según la moneda indicada.
 private fun balanceMoney(currency: String, value: String): String {
     val symbol = if (currency == "PEN") "S/" else "US$"
     val number = value.toBigDecimalOrNull() ?: BigDecimal.ZERO

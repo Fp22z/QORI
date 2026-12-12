@@ -23,6 +23,7 @@ class RegistroViewModel : ViewModel() {
     var mensaje by mutableStateOf("")
         private set
 
+    // Registra y actualiza el estado visible con el resultado o el error.
     fun registrar(
         nombre: String,
         correo: String,
@@ -61,6 +62,7 @@ class RegistroViewModel : ViewModel() {
         solicitudActual = solicitud
 
         solicitud.enqueue(object : Callback<RegistroResponse> {
+            // On response y actualiza el estado visible con el resultado o el error.
             override fun onResponse(
                 call: Call<RegistroResponse>,
                 response: Response<RegistroResponse>
@@ -81,6 +83,7 @@ class RegistroViewModel : ViewModel() {
                 cargando = false
             }
 
+            // On failure y actualiza el estado visible con el resultado o el error.
             override fun onFailure(call: Call<RegistroResponse>, t: Throwable) {
                 if (call.isCanceled) return
 
@@ -93,10 +96,12 @@ class RegistroViewModel : ViewModel() {
         return null
     }
 
+    // Limpia mensaje y actualiza el estado visible con el resultado o el error.
     fun limpiarMensaje() {
         mensaje = ""
     }
 
+    // On cleared y actualiza el estado visible con el resultado o el error.
     override fun onCleared() {
         solicitudActual?.cancel()
         super.onCleared()

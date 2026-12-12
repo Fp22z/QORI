@@ -42,6 +42,7 @@ import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.ZoneId
 
+// Compone la pantalla de reportes con el estado disponible y conecta las acciones del usuario.
 @Composable
 internal fun ReportesScreen(token: String, modelo: ReportesViewModel, volver: () -> Unit) {
     val hoy = LocalDate.now(ZoneId.of("America/Lima"))
@@ -147,6 +148,7 @@ internal fun ReportesScreen(token: String, modelo: ReportesViewModel, volver: ()
     }
 }
 
+// Dibuja una fila del reporte y su barra proporcional cuando existe.
 @Composable
 private fun FilaVisible(fila: FilaReporte, barra: Float?) {
     val etiqueta = stringResource(etiquetaReporte(fila.tipo))
@@ -183,6 +185,7 @@ private fun FilaVisible(fila: FilaReporte, barra: Float?) {
     }
 }
 
+// Selecciona la etiqueta de interfaz correspondiente al tipo de reporte.
 private fun etiquetaReporte(tipo: String): Int = when (tipo) {
     "INCOME", "INCOME_CATEGORY" -> R.string.agenda_ingreso
     "EXPENSE", "EXPENSE_CATEGORY" -> R.string.agenda_gasto

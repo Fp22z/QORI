@@ -6,11 +6,13 @@ from sqlalchemy import text
 from services.errores import MovimientoRechazado
 
 
+# Lanza un rechazo del dominio de grupos con su código de respuesta.
 def rechazar_grupo(estado, codigo):
     raise MovimientoRechazado(estado, {"code": codigo})
 
 
 # "HU 27 aquí empieza"
+# Lista los grupos en los que el usuario participa o tiene una invitación.
 def listar_grupos(conexion, usuario):
     return conexion.execute(text("""
         SELECT g.id, g.name AS nombre, m.role AS rol, m.status AS membresia, g.status AS estado
@@ -21,6 +23,7 @@ def listar_grupos(conexion, usuario):
     """), {"usuario": usuario}).mappings().all()
 
 
+# Crea el grupo, agrega a su propietario y registra la acción en auditoría.
 def crear_grupo(conexion, usuario, datos):
     params = {"grupo": datos.solicitud_id, "usuario": usuario, "nombre": datos.nombre}
     nuevo = conexion.execute(text("""
@@ -46,6 +49,7 @@ def crear_grupo(conexion, usuario, datos):
     return {"id": datos.solicitud_id}
 
 
+# Valida la membresía del usuario y, si corresponde, bloquea el grupo para escritura.
 def acceso_grupo(conexion, grupo, usuario, escritura=False):
     sql = """
         SELECT g.id, g.name AS nombre, g.status AS estado, m.role AS rol, m.id AS miembro_id
@@ -64,6 +68,7 @@ def acceso_grupo(conexion, grupo, usuario, escritura=False):
 
 
 # "HU 28 aquí empieza"
+# Lista participantes activos y, para el propietario, también los invitados.
 def listar_participantes(conexion, grupo, propietario):
     return conexion.execute(text("""
         SELECT m.id, p.display_name AS nombre, m.role AS rol, m.status AS estado
@@ -74,6 +79,7 @@ def listar_participantes(conexion, grupo, propietario):
     """), {"grupo": grupo, "propietario": propietario}).mappings().all()
 
 
+# Invita a un usuario registrado al grupo y audita la invitación.
 def invitar_participante(conexion, grupo, usuario, correo):
     acceso = acceso_grupo(conexion, grupo, usuario, escritura=True)
     if acceso["rol"] != "OWNER":
@@ -100,6 +106,7 @@ def invitar_participante(conexion, grupo, usuario, correo):
     return {"id": miembro}
 
 
+# Acepta o declina la invitación pendiente del usuario al grupo.
 def responder_invitacion(conexion, grupo, usuario, aceptar):
     activo = conexion.execute(text("""
         SELECT id FROM qori.financial_groups WHERE id = :grupo AND status = 'ACTIVE' FOR UPDATE
@@ -122,6 +129,7 @@ def responder_invitacion(conexion, grupo, usuario, aceptar):
     return {"id": miembro}
 
 
+# Verifica que todos los identificadores correspondan a miembros activos del grupo.
 def comprobar_miembros(conexion, grupo, participantes):
     cantidad = conexion.execute(text("""
         SELECT COUNT(*) FROM qori.group_members
@@ -131,6 +139,7 @@ def comprobar_miembros(conexion, grupo, participantes):
         rechazar_grupo(422, "PARTICIPANTES_INVALIDOS")
 
 
+# Registra en auditoría la acción realizada sobre una entidad del grupo.
 def auditar_grupo(conexion, usuario, accion, entidad, registro, datos, solicitud_id=None):
     conexion.execute(text("""
         INSERT INTO qori.audit_logs (actor_user_id, action, entity_type, entity_id, request_id, after_values)

@@ -54,6 +54,7 @@ class IncomeViewModel(
     var pendiente by mutableStateOf<ConfirmacionPendiente?>(null)
         private set
 
+    // Carga datos y actualiza el estado visible con el resultado o el error.
     fun cargarDatos(token: String) {
         if (saving || verificando) return
         cargaActual?.cancel()
@@ -106,6 +107,7 @@ class IncomeViewModel(
         }
     }
 
+    // Construye el mensaje para carga y actualiza el estado visible con el resultado o el error.
     private fun mensajeCarga(code: Int): String {
         return if (code == 401) {
             "Tu sesión expiró. Vuelve a iniciar sesión."
@@ -115,6 +117,7 @@ class IncomeViewModel(
     }
 
 
+    // Registra ingreso y actualiza el estado visible con el resultado o el error.
     fun registrarIngreso(
         token: String,
         accountId: String,
@@ -175,6 +178,7 @@ class IncomeViewModel(
         enviarIngreso(token, confirmacion)
     }
 
+    // Envíar ingreso y actualiza el estado visible con el resultado o el error.
     private fun enviarIngreso(token: String, propuesta: ConfirmacionPendiente) {
         saving = true
         saved = false
@@ -252,6 +256,7 @@ class IncomeViewModel(
         }
     }
 
+    // Verifica confirmación y actualiza el estado visible con el resultado o el error.
     fun verificarConfirmacion(token: String) {
         val consultada = pendiente ?: return
         if (saving || verificando || cargaActual?.isActive == true) return
@@ -281,6 +286,7 @@ class IncomeViewModel(
         }
     }
 
+    // Consume guardado y actualiza el estado visible con el resultado o el error.
     fun consumirGuardado() {
         saved = false
     }

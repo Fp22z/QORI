@@ -17,10 +17,12 @@ USUARIO, META, CUENTA = UUID(int=1), UUID(int=2), UUID(int=3)
 
 
 class MetasTest(TestCase):
+    # Verifica que una meta no acepte un importe objetivo nulo o negativo.
     def test_hu24_rechaza_un_objetivo_no_positivo(self):
         with self.assertRaises(ValidationError):
             DatosMeta(name="Viaje", target_amount="0")
 
+    # Verifica que editar una meta conserve su identidad y registre el cambio en auditoría.
     def test_hu24_edita_la_misma_meta_y_registra_el_cambio(self):
         anterior = {"id": META, "name": "Viaje", "target_amount": Decimal("200"), "currency": "PEN", "status": "ACTIVE"}
         actual = {**anterior, "name": "Matrícula", "target_amount": Decimal("300")}
@@ -33,6 +35,7 @@ class MetasTest(TestCase):
         self.assertEqual(auditar.call_args.args[2], "GOAL_UPDATED")
         self.assertEqual(auditar.call_args.args[4:], (anterior, actual))
 
+    # Verifica que no se pueda reservar saldo de una cuenta en otra moneda.
     def test_hu25_rechaza_una_reserva_en_otra_moneda(self):
         conexion = Mock()
         conexion.execute.side_effect = [
@@ -45,6 +48,7 @@ class MetasTest(TestCase):
         self.assertEqual(error.exception.detail["code"], "MONEDAS_DISTINTAS")
         self.assertEqual(conexion.execute.call_count, 3)
 
+    # Verifica que reservar para una meta inserte una reserva, no un movimiento.
     def test_hu25_persiste_la_reserva_sin_insertar_un_movimiento(self):
         registro = {"id": UUID(int=5), "goal_id": META, "account_id": CUENTA, "amount": Decimal("10.50")}
         conexion = Mock()
@@ -59,6 +63,7 @@ class MetasTest(TestCase):
         self.assertEqual(len(inserciones), 1)
         self.assertTrue(inserciones[0].startswith("INSERT INTO qori.goal_reservations"))
 
+    # Verifica el porcentaje de avance y el manejo de un objetivo cero.
     def test_hu26_muestra_el_avance_exactamente_y_protege_objetivo_cero(self):
         conexion = Mock()
         conexion.execute.return_value = lista_sql([

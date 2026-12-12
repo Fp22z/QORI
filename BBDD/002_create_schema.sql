@@ -206,6 +206,7 @@ CREATE TABLE qori.audit_logs (
  before_values jsonb, after_values jsonb
 );
 
+-- Actualiza la fecha de modificación antes de cada actualización.
 CREATE FUNCTION qori.touch_updated_at() RETURNS trigger LANGUAGE plpgsql
  SET search_path = pg_catalog AS $$
 BEGIN NEW.updated_at = clock_timestamp(); RETURN NEW; END;

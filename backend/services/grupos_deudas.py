@@ -23,6 +23,7 @@ CUOTAS_PENDIENTES = """
 """
 
 
+# Resume las cuotas pendientes del miembro como deudor o acreedor y por moneda.
 def listar_deudas(conexion, grupo, miembro):
     return conexion.execute(text(f"""
         SELECT deudor_id, acreedor_id, moneda, SUM(pendiente) AS importe
@@ -33,6 +34,7 @@ def listar_deudas(conexion, grupo, miembro):
     """), {"grupo": grupo, "miembro": miembro}).mappings().all()
 
 
+# Lista liquidaciones aún no recibidas por el miembro acreedor.
 def listar_recepciones(conexion, grupo, miembro):
     return conexion.execute(text("""
         SELECT id, from_member_id AS deudor_id, currency AS moneda, amount AS importe, settled_on AS fecha
@@ -43,6 +45,7 @@ def listar_recepciones(conexion, grupo, miembro):
 
 
 # "HU 31 aquí empieza"
+# Registra un pago y lo aplica a las deudas más antiguas del acreedor.
 def registrar_liquidacion(conexion, grupo, usuario, datos):
     acceso = acceso_grupo(conexion, grupo, usuario, escritura=True)
     deudor = acceso["miembro_id"]
@@ -104,6 +107,7 @@ def registrar_liquidacion(conexion, grupo, usuario, datos):
     return {"id": liquidacion}
 
 
+# Registra el ingreso de una liquidación en la cuenta del acreedor.
 def recibir_liquidacion(conexion, grupo, liquidacion, usuario, datos):
     acceso = acceso_grupo(conexion, grupo, usuario, escritura=True)
     pago = conexion.execute(text("""

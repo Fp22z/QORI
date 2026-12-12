@@ -40,8 +40,10 @@ internal class ReportesViewModel(private val repo: ReportesRepository) : ViewMod
     var error by mutableStateOf<Int?>(null)
         private set
 
+    // Carga grupos y actualiza el estado visible con el resultado o el error.
     fun cargarGrupos(token: String) = ejecutar { grupos = repo.grupos(token) }
 
+    // Consulta y actualiza el estado visible con el resultado o el error.
     fun consultar(token: String, tipo: TipoReporte, desde: String, hasta: String, moneda: String, grupo: String?) {
         val inicio = runCatching { LocalDate.parse(desde.trim()) }.getOrNull()
         val fin = runCatching { LocalDate.parse(hasta.trim()) }.getOrNull()
@@ -59,6 +61,7 @@ internal class ReportesViewModel(private val repo: ReportesRepository) : ViewMod
         }
     }
 
+    // Ejecuta una operación asíncrona y centraliza el manejo de errores del modelo de vista.
     private fun ejecutar(accion: suspend () -> Unit) {
         if (ocupado) return
         ocupado = true

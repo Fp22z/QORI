@@ -31,6 +31,7 @@ class UpdateProfileRequest(BaseModel):
     preferred_language: Literal["es", "en"]
     preferred_currency: Literal["PEN", "USD"]
 
+    # Recorta los espacios del nombre antes de validarlo.
     @field_validator("display_name", mode="before")
     @classmethod
     def trim_name(cls, value):
@@ -44,6 +45,7 @@ PROFILE_SQL = """
 """
 
 
+# Devuelve los datos del perfil activo del usuario autenticado.
 @router.get("/perfil", response_model=ProfileResponse)
 def get_profile(user_id: UUID = Depends(require_user_id)):
     try:
@@ -56,6 +58,7 @@ def get_profile(user_id: UUID = Depends(require_user_id)):
     return ProfileResponse(**row)
 
 
+# Actualiza el nombre, idioma y moneda preferida del perfil autenticado.
 @router.patch("/perfil", response_model=ProfileResponse)
 def update_profile(
     datos: UpdateProfileRequest,

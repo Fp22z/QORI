@@ -16,11 +16,13 @@ from sqlalchemy.exc import IntegrityError
 from test_movimientos import movimientos
 
 
+# Importa el router de categorías con una sesión de prueba y acceso a SQLite.
 def cargar_categorias():
     ruta = Path(__file__).resolve().parents[1] / "routers" / "categorias.py"
     spec = importlib.util.spec_from_file_location("categorias_bajo_prueba", ruta)
     modulo = importlib.util.module_from_spec(spec)
 
+    # Impide que las pruebas dependan de Supabase.
     def sin_sesion_real():
         raise AssertionError("Estas pruebas no usan Supabase")
 
@@ -36,6 +38,7 @@ categorias = cargar_categorias()
 
 
 class AdministrarCategoriasTest(unittest.TestCase):
+    # Prepara la base SQLite, el router y sus dependencias para cada prueba.
     def setUp(self):
         self.usuario, self.otro = UUID(int=1), UUID(int=2)
         self.propia, self.ajena, self.sistema, self.reserva = (UUID(int=n) for n in range(11, 15))
@@ -88,15 +91,18 @@ class AdministrarCategoriasTest(unittest.TestCase):
         self.cliente = TestClient(self.app)
         self.addCleanup(self.cliente.close)
 
+    # Simula una conexión de lectura a la base de prueba.
     @contextmanager
     def conectar(self):
         yield self
 
+    # Ejecuta la transacción simulada dentro de la conexión SQLite.
     @contextmanager
     def transaccion(self):
         with self.sql:
             yield self
 
+    # Adapta SQLAlchemy a SQLite y convierte los resultados al formato esperado.
     def execute(self, sentencia, params=None):
         sql = str(sentencia)
         self.consultas.append(sql)
@@ -114,15 +120,18 @@ class AdministrarCategoriasTest(unittest.TestCase):
             diagnostico = SimpleNamespace(diag=SimpleNamespace(constraint_name="categories_user_name"))
             raise IntegrityError(sql, params, diagnostico) from error
 
+    # Consulta las categorías visibles en el selector o en la administración.
     def listar(self, administracion=False, tipo="INCOME"):
         ruta = "/categorias/administracion" if administracion else "/categorias"
         respuesta = self.cliente.get(ruta, params={"tipo": tipo})
         self.assertEqual(respuesta.status_code, 200)
         return respuesta.json()
 
+    # Envía una solicitud para archivar la categoría propia indicada.
     def desactivar(self, id=None):
         return self.cliente.patch(f"/categorias/{id or self.propia}/desactivar")
 
+    # Verifica que una categoría propia se cree normalizada y aparezca en el selector.
     def test_crea_categoria_propia_recorta_nombre_y_la_incluye_en_el_selector(self):
         nueva = self.cliente.post("/categorias", json={"name": "  Compras  ", "type": "EXPENSE"})
         self.assertEqual(nueva.status_code, 201)
@@ -132,6 +141,7 @@ class AdministrarCategoriasTest(unittest.TestCase):
         self.assertEqual(datos["status"], "ACTIVE")
         self.assertEqual(self.listar(tipo="EXPENSE"), [{"id": datos["id"], "name": "Compras"}])
 
+    # Verifica que renombrar conserve el UUID y no modifique los movimientos históricos.
     def test_renombra_sin_cambiar_el_uuid_tipo_o_movimiento_historico(self):
         previo = tuple(self.sql.execute("SELECT * FROM transactions").fetchone())
         respuesta = self.cliente.patch(f"/categorias/{self.propia}", json={"name": "Nómina"})
@@ -146,6 +156,7 @@ class AdministrarCategoriasTest(unittest.TestCase):
             (str(self.movimiento), "Nómina", "19.25")
         ])
 
+    # Verifica que archivar sea idempotente y conserve la categoría en el historial.
     def test_desactivacion_repetida_conserva_historial_y_excluye_del_selector(self):
         self.assertEqual(self.desactivar().status_code, 204)
         self.assertEqual(self.desactivar().status_code, 204)
@@ -169,6 +180,7 @@ class AdministrarCategoriasTest(unittest.TestCase):
         self.assertEqual(nuevo.json()["detail"], "Selecciona una categoría de ingreso válida.")
         self.assertFalse(any("INSERT INTO qori.transactions" in sql for sql in self.consultas))
 
+    # Verifica que no se puedan renombrar ni archivar categorías ajenas o del sistema.
     def test_rechaza_modificar_ajenas_o_del_sistema(self):
         for id in (self.ajena, self.sistema, UUID(int=99)):
             with self.subTest(id=id):
@@ -176,6 +188,7 @@ class AdministrarCategoriasTest(unittest.TestCase):
                 self.assertEqual(self.desactivar(id).status_code, 404)
         self.assertEqual({fila["name"] for fila in self.listar()}, {"Salario", "Común", "Reserva"})
 
+    # Verifica la validación del nombre, tipo y campos protegidos de una categoría.
     def test_valida_nombre_tipo_y_campos_protegidos(self):
         for datos in (
             {"name": "  ", "type": "INCOME"},
@@ -189,15 +202,18 @@ class AdministrarCategoriasTest(unittest.TestCase):
         }).status_code, 422)
         self.assertEqual(self.consultas, [])
 
+    # Verifica que el índice permita nombres iguales solo en tipos distintos.
     def test_indice_impide_duplicados_propios_del_mismo_tipo(self):
         self.assertEqual(self.cliente.post("/categorias", json={"name": " salario ", "type": "INCOME"}).status_code, 409)
         self.assertEqual(self.cliente.post("/categorias", json={"name": " salario ", "type": "EXPENSE"}).status_code, 201)
         self.assertEqual(self.cliente.patch(f"/categorias/{self.propia}", json={"name": " RESERVA "}).status_code, 409)
 
+    # Cambia el nombre de la categoría de sistema para preparar casos de conflicto.
     def dar_nombre_al_sistema(self, name="  SuElDo  "):
         self.sql.execute("UPDATE categories SET name = ? WHERE id = ?", (name, str(self.sistema)))
         self.sql.commit()
 
+    # Verifica que no se cree una categoría con el nombre activo del sistema del mismo tipo.
     def test_creacion_rechaza_nombre_del_sistema_activo_del_mismo_tipo(self):
         self.dar_nombre_al_sistema()
         respuesta = self.cliente.post("/categorias", json={"name": "  sueldo  ", "type": "INCOME"})
@@ -208,6 +224,7 @@ class AdministrarCategoriasTest(unittest.TestCase):
             "name": "SUELDO", "type": "EXPENSE",
         }).status_code, 201)
 
+    # Verifica que renombrar a un nombre reservado no altere el nombre original.
     def test_renombrar_rechaza_nombre_del_sistema_y_conserva_el_nombre_original(self):
         self.dar_nombre_al_sistema()
         respuesta = self.cliente.patch(f"/categorias/{self.propia}", json={"name": "  SUELDO "})
@@ -216,6 +233,7 @@ class AdministrarCategoriasTest(unittest.TestCase):
         nombres = {item["id"]: item["name"] for item in self.listar(administracion=True)}
         self.assertEqual(nombres[str(self.propia)], "Salario")
 
+    # Verifica que nombres de categorías archivadas o ajenas no bloqueen operaciones.
     def test_categoria_del_sistema_archivada_y_categoria_ajena_no_reservan_nombres(self):
         self.dar_nombre_al_sistema()
         self.sql.execute("UPDATE categories SET status = 'ARCHIVED', archived_at = CURRENT_TIMESTAMP WHERE id = ?",
@@ -226,6 +244,7 @@ class AdministrarCategoriasTest(unittest.TestCase):
         }).status_code, 201)
         self.assertEqual(self.cliente.patch(f"/categorias/{self.propia}", json={"name": "  AJENA  "}).status_code, 200)
 
+    # Verifica que un nombre histórico duplicado pueda conservarse o cambiarse sin tocar movimientos.
     def test_duplicado_historico_puede_conservarse_o_renombrarse_sin_tocar_movimientos(self):
         self.dar_nombre_al_sistema("  SALARIO  ")
         previo = tuple(self.sql.execute("SELECT * FROM transactions").fetchone())
@@ -238,6 +257,7 @@ class AdministrarCategoriasTest(unittest.TestCase):
         self.assertEqual(cambio.json()["id"], str(self.propia))
         self.assertEqual(tuple(self.sql.execute("SELECT * FROM transactions").fetchone()), previo)
 
+    # Verifica que un movimiento pendiente impida archivar su categoría.
     def test_operacion_pendiente_impide_desactivar(self):
         self.sql.execute("UPDATE transactions SET status = 'PENDING'")
         self.sql.commit()
@@ -245,7 +265,9 @@ class AdministrarCategoriasTest(unittest.TestCase):
         self.assertEqual(respuesta.status_code, 409)
         self.assertIn(str(self.propia), {item["id"] for item in self.listar()})
 
+    # Verifica que una sesión inválida no llegue a ejecutar consultas en la base.
     def test_usuario_sin_sesion_no_llega_a_la_base_de_datos(self):
+        # Simula la dependencia de autenticación rechazando todas las solicitudes.
         def denegar():
             raise HTTPException(401, "Sesión inválida")
 
@@ -256,23 +278,30 @@ class AdministrarCategoriasTest(unittest.TestCase):
 
 
 class Resultado:
+    # Guarda las filas simuladas que devolverá la consulta.
     def __init__(self, rows):
         self.rows = rows
 
+    # Devuelve el objeto como resultado de mappings de SQLAlchemy.
     def mappings(self):
         return self
 
+    # Itera sobre las filas simuladas como diccionarios.
     def __iter__(self):
         return (dict(row) for row in self.rows)
 
+    # Devuelve todas las filas simuladas.
     def all(self):
         return list(self)
 
+    # Devuelve la primera fila o None cuando no hay resultados.
     def one_or_none(self):
         return dict(self.rows[0]) if self.rows else None
 
+    # Devuelve el primer valor escalar o None cuando no hay resultados.
     def scalar_one_or_none(self):
         return self.rows[0][0] if self.rows else None
 
+    # Devuelve el primer valor escalar de la primera fila.
     def scalar_one(self):
         return self.rows[0][0]

@@ -26,6 +26,7 @@ class CreateAccountViewModel(
     var saved by mutableStateOf(false)
         private set
 
+    // Crea cuenta y actualiza el estado visible con el resultado o el error.
     fun crearCuenta(
         token: String,
         nombre: String,
@@ -78,6 +79,7 @@ class CreateAccountViewModel(
 
         solicitud.enqueue(object : Callback<CreateAccountResponse> {
 
+            // On response y actualiza el estado visible con el resultado o el error.
             override fun onResponse(
                 call: Call<CreateAccountResponse>,
                 response: Response<CreateAccountResponse>
@@ -98,6 +100,7 @@ class CreateAccountViewModel(
                 }
             }
 
+            // On failure y actualiza el estado visible con el resultado o el error.
             override fun onFailure(
                 call: Call<CreateAccountResponse>,
                 t: Throwable
@@ -110,10 +113,12 @@ class CreateAccountViewModel(
         })
     }
 
+    // Consume guardado y actualiza el estado visible con el resultado o el error.
     fun consumirGuardado() {
         saved = false
     }
 
+    // On cleared y actualiza el estado visible con el resultado o el error.
     override fun onCleared() {
         solicitudActual?.cancel()
         super.onCleared()

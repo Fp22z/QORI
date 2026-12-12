@@ -101,6 +101,7 @@ import com.qori.app.viewmodel.MovementCorrectionViewModel
 import com.qori.app.viewmodel.TransferViewModel
 import com.qori.app.viewmodel.ProfileViewModel
 
+// App navigation para dirigir la navegación según la sesión y el destino solicitado.
 @Composable
 fun AppNavigation() {
     val contexto = LocalContext.current
@@ -142,6 +143,7 @@ fun AppNavigation() {
     }
 }
 
+// Navegacion qori para dirigir la navegación según la sesión y el destino solicitado.
 @Composable
 private fun NavegacionQori(authViewModel: AuthViewModel) {
     val contexto = LocalContext.current
@@ -200,6 +202,7 @@ private fun NavegacionQori(authViewModel: AuthViewModel) {
     }
 }
 
+// Pantallas privadas para dirigir la navegación según la sesión y el destino solicitado.
 @Composable
 private fun PantallasPrivadas(
     sesion: AuthViewModel.Sesion,
@@ -258,6 +261,7 @@ private fun PantallasPrivadas(
                 PresupuestosViewModel(PresupuestosRepository(apiPrivada))
             }
 
+            // Actualiza la navegación hacia el destino seleccionado.
             fun navegar(destino: Pantalla) {
                 if (!authViewModel.sesionVigente(generacion) || accountsViewModel.desactivando ||
                     historialViewModel.anulando || presupuestosViewModel.guardando

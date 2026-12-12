@@ -33,6 +33,7 @@ class CreateBudgetRequest(BaseModel):
     currency: Literal["PEN", "USD"]
     amount: BudgetAmount
 
+    # Impide combinar el alcance general con una categoría o cuenta específica.
     @model_validator(mode="after")
     def validar_alcance(self):
         if self.general and (self.category_id is not None or self.account_id is not None):
@@ -41,6 +42,7 @@ class CreateBudgetRequest(BaseModel):
             raise ValueError("Selecciona una categoría o el alcance general.")
         return self
 
+    # Exige que el periodo del presupuesto comience el primer día del mes.
     @field_validator("month_start")
     @classmethod
     def validate_month_start(cls, value: date) -> date:
@@ -68,6 +70,7 @@ class BudgetResponse(BaseModel):
     status: Literal["ACTIVE", "INACTIVE"]
 
 
+# Serializa cambios de presupuestos que comparten categoría, mes y moneda.
 def bloquear_ambito(connection, user_id, category_id, month_start, currency):
     if category_id is not None:
         # La misma clave protege incluso cuando todavía no existe el presupuesto general.
@@ -77,6 +80,7 @@ def bloquear_ambito(connection, user_id, category_id, month_start, currency):
         """), {"key": clave})
 
 
+# Bloquea el ámbito y la fila del presupuesto antes de editar su estado o importe.
 def bloquear_presupuesto(connection, params):
     ambito = connection.execute(text("""
         SELECT b.category_id, b.month_start, b.currency, b.account_id, c.name AS category_name
@@ -96,6 +100,7 @@ def bloquear_presupuesto(connection, params):
     return ambito, fila
 
 
+# Rechaza límites por cuenta cuya suma supere el presupuesto general de la categoría.
 def validar_limite(connection, user_id, ambito, presupuesto_id, importe, nombre_categoria):
     if ambito["category_id"] is None:
         return
@@ -132,6 +137,7 @@ def validar_limite(connection, user_id, ambito, presupuesto_id, importe, nombre_
     raise HTTPException(422, detail={"code": "LIMITE_PRESUPUESTARIO_INCOHERENTE", "mensaje": mensaje})
 
 
+# Lista los presupuestos del usuario con los nombres de categoría y cuenta.
 @router.get("/presupuestos", response_model=list[BudgetResponse])
 def list_budgets(user_id: UUID = Depends(require_user_id)):
     try:
@@ -161,6 +167,7 @@ class BudgetExecutionResponse(BaseModel):
 
 
 # "HU 23 aquí empieza"
+# Consulta el límite y ejecución del presupuesto y calcula su resumen.
 @router.get("/presupuestos/{budget_id}/ejecucion", response_model=BudgetExecutionResponse)
 def budget_execution(budget_id: UUID, user_id: UUID = Depends(require_user_id)):
     try:
@@ -175,6 +182,7 @@ def budget_execution(budget_id: UUID, user_id: UUID = Depends(require_user_id)):
 
 
 # "HU 21 aquí empieza"
+# Crea un presupuesto tras validar categoría, cuenta y coherencia de sus límites.
 @router.post("/presupuestos", status_code=201, response_model=BudgetResponse)
 def create_budget(budget: CreateBudgetRequest, user_id: UUID = Depends(require_user_id)):
     params = {**budget.model_dump(exclude={"general"}), "user_id": user_id}
@@ -226,6 +234,7 @@ def create_budget(budget: CreateBudgetRequest, user_id: UUID = Depends(require_u
         raise HTTPException(503, "No se pudo guardar el presupuesto. Intenta nuevamente.") from error
 
 
+# Actualiza el límite si la versión enviada coincide con el importe actual.
 @router.patch("/presupuestos/{budget_id}", status_code=204)
 def update_budget(budget_id: UUID, budget: UpdateBudgetRequest, user_id: UUID = Depends(require_user_id)):
     params = {"budget_id": budget_id, "user_id": user_id}
@@ -251,6 +260,7 @@ def update_budget(budget_id: UUID, budget: UpdateBudgetRequest, user_id: UUID = 
         raise HTTPException(503, "No se pudo actualizar el presupuesto. Intenta nuevamente.") from error
 
 
+# Desactiva un presupuesto sin eliminar su historial.
 @router.patch("/presupuestos/{budget_id}/desactivar", status_code=204)
 def deactivate_budget(budget_id: UUID, user_id: UUID = Depends(require_user_id)):
     params = {"budget_id": budget_id, "user_id": user_id}
@@ -269,6 +279,7 @@ def deactivate_budget(budget_id: UUID, user_id: UUID = Depends(require_user_id))
         raise HTTPException(503, "No se pudo desactivar el presupuesto. Intenta nuevamente.") from error
 
 
+# Restaura un presupuesto y valida que no duplique otro límite activo.
 @router.patch("/presupuestos/{budget_id}/restaurar", status_code=204)
 def restore_budget(budget_id: UUID, user_id: UUID = Depends(require_user_id)):
     params = {"budget_id": budget_id, "user_id": user_id}

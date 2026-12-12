@@ -12,6 +12,7 @@ from services.errores import MovimientoRechazado
 
 
 # "HU 8 aquí empieza"
+# Registra un ingreso confirmado con validación de titular, fecha y categoría.
 def registrar_ingreso(
     engine: Engine, user_id: UUID, account_id: UUID, category_id: UUID,
     occurred_on: date, amount: Decimal, request_id: UUID,

@@ -27,6 +27,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 
 class MovementCorrectionViewModelTest {
 
+    // Verifica el comportamiento: cargar y salir sin guardar solo consulta.
     @Test
     fun cargarYSalirSinGuardarSoloConsulta() = runBlocking {
         val caso = Escenario(this)
@@ -38,6 +39,7 @@ class MovementCorrectionViewModelTest {
         assertFalse(caso.modelo.guardado)
     }
 
+    // Verifica el comportamiento: guarda con revision sin cuenta ni tipo y ejecuta un solo patch.
     @Test
     fun guardaConRevisionSinCuentaNiTipoYEjecutaUnSoloPatch() = runBlocking {
         val caso = Escenario(this)
@@ -57,6 +59,7 @@ class MovementCorrectionViewModelTest {
         assertTrue(caso.modelo.guardado)
     }
 
+    // Verifica el comportamiento: rechaza importe fecha y categoría inválidos antes del patch.
     @Test
     fun rechazaImporteFechaYCategoriaInvalidosAntesDelPatch() = runBlocking {
         val caso = Escenario(this)
@@ -70,6 +73,7 @@ class MovementCorrectionViewModelTest {
         assertFalse(caso.solicitudes.any { it.method() == "PATCH" })
     }
 
+    // Verifica el comportamiento: muestra saldo insuficiente y conflicto sin marcar guardado.
     @Test
     fun muestraSaldoInsuficienteYConflictoSinMarcarGuardado() = runBlocking {
         val caso = Escenario(this)
@@ -112,11 +116,13 @@ class MovementCorrectionViewModelTest {
             .addConverterFactory(GsonConverterFactory.create()).build().create(ApiService::class.java)
         val modelo = MovementCorrectionViewModel(MovementCorrectionRepository(api), ID, alcance)
 
+        // Ejecuta la consulta inicial del escenario y espera a que se estabilice el modelo.
         suspend fun cargar() {
             modelo.cargar(TOKEN)
             esperar()
         }
 
+        // Espera a que termine el trabajo asíncrono y se publique el estado que comprueba la prueba.
         suspend fun esperar() {
             val trabajos = alcance.coroutineContext.job.children.toList()
             withTimeout(5_000) { trabajos.joinAll() }

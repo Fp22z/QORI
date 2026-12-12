@@ -18,6 +18,7 @@ DESDE, HASTA = date(2026, 12, 1), date(2026, 12, 9)
 
 
 class AlertasTest(TestCase):
+    # Verifica que generar avisos repetidamente no duplique registros por umbral.
     def test_hu35_la_generacion_de_avisos_pide_un_registro_por_umbral(self):
         motor = MagicMock()
         conexion = motor.begin.return_value.__enter__.return_value
@@ -31,6 +32,7 @@ class AlertasTest(TestCase):
             self.assertIn("ON CONFLICT (budget_id, threshold_percent) DO NOTHING", str(solicitud.args[0]))
             self.assertEqual(solicitud.args[1], {"usuario": USUARIO})
 
+    # Verifica que repetir la lectura conserve su primera fecha y que solo el titular acceda.
     def test_hu35_lectura_repetida_preserva_la_primera_fecha_y_exige_titular(self):
         motor = MagicMock()
         conexion = motor.begin.return_value.__enter__.return_value
@@ -49,6 +51,7 @@ class AlertasTest(TestCase):
 
 
 class ReportesTest(TestCase):
+    # Verifica el cálculo del ejecutado, restante y porcentaje incluso con límite cero.
     def test_hu23_calcula_ejecutado_restante_y_porcentaje_sin_dividir_por_cero(self):
         resultado = resumir_ejecucion({"limite": "160.00", "ejecutado": "10.00", "moneda": "PEN"})
         self.assertEqual(resultado["restante"], Decimal("150.00"))
@@ -56,6 +59,7 @@ class ReportesTest(TestCase):
         sin_limite = resumir_ejecucion({"limite": 0, "ejecutado": 0, "moneda": "USD"})
         self.assertEqual(sin_limite["porcentaje"], Decimal("0"))
 
+    # Verifica que el porcentaje de cada categoría se calcule sobre el total de su tipo.
     def test_hu36_calcula_cada_porcentaje_sobre_el_total_de_su_tipo(self):
         conexion = Mock()
         conexion.execute.return_value = lista_sql([
@@ -66,6 +70,7 @@ class ReportesTest(TestCase):
         resultado = reportes.movimientos(conexion, USUARIO, DESDE, HASTA, "USD")
         self.assertEqual([r["porcentaje"] for r in resultado[3:]], [75, 25, 100])
 
+    # Verifica que el resumen respete periodo y moneda y mantenga importes exactos.
     def test_hu37_el_resumen_usa_periodo_moneda_e_importes_exactos(self):
         conexion = Mock()
         conexion.execute.return_value = lista_sql([
@@ -78,12 +83,14 @@ class ReportesTest(TestCase):
         self.assertEqual(conexion.execute.call_args.args[1],
                          {"usuario": USUARIO, "desde": DESDE, "hasta": HASTA, "moneda": "USD"})
 
+    # Verifica que un periodo sin movimientos reporte totales en cero.
     def test_hu37_devuelve_totales_en_cero_cuando_no_hay_movimientos(self):
         conexion = Mock()
         conexion.execute.return_value = lista_sql([])
         resultado = reportes.movimientos(conexion, USUARIO, DESDE, HASTA, "PEN")
         self.assertEqual([r["importe"] for r in resultado], [0, 0, 0])
 
+    # Verifica que presupuesto y meta compartan los filtros del reporte de planificación.
     def test_hu38_usa_los_importes_de_presupuesto_y_meta_con_el_mismo_filtro(self):
         conexion = Mock()
         conexion.execute.side_effect = [
@@ -97,6 +104,7 @@ class ReportesTest(TestCase):
         for llamada in conexion.execute.call_args_list:
             self.assertEqual(llamada.args[1], {"usuario": USUARIO, "desde": DESDE, "hasta": HASTA, "moneda": "PEN"})
 
+    # Verifica que se deniegue el reporte de un grupo ajeno antes de consultar sus cuotas.
     def test_hu39_rechaza_el_reporte_de_un_grupo_ajeno_antes_de_leer_cuotas(self):
         conexion = Mock()
         conexion.execute.return_value = Mock(**{"mappings.return_value.one_or_none.return_value": None})

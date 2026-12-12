@@ -34,10 +34,12 @@ class ConfirmacionesPendientes(directorio: File, usuarioId: UUID, tipo: Tipo) {
 
     private val archivo = AtomicFile(File(directorio, "confirmacion-${tipo.name}-$usuarioId.json"))
 
+    // Lee de forma sincronizada la confirmación pendiente guardada para el usuario.
     suspend fun leer(): ConfirmacionPendiente? = withContext(Dispatchers.IO) {
         synchronized(accesoArchivos) { leerArchivo() }
     }
 
+    // Guarda la confirmación solo si aún no hay otra solicitud pendiente.
     suspend fun guardarSiNoExiste(confirmacion: ConfirmacionPendiente): ConfirmacionPendiente =
         withContext(Dispatchers.IO) {
             synchronized(accesoArchivos) {
@@ -45,6 +47,7 @@ class ConfirmacionesPendientes(directorio: File, usuarioId: UUID, tipo: Tipo) {
             }
         }
 
+    // Marca la solicitud como primer envío o reintento sin alterar otra solicitud.
     suspend fun marcarEnvio(requestId: String): ConfirmacionPendiente? = withContext(Dispatchers.IO) {
         synchronized(accesoArchivos) {
             val actual = leerArchivo()
@@ -61,6 +64,7 @@ class ConfirmacionesPendientes(directorio: File, usuarioId: UUID, tipo: Tipo) {
         }
     }
 
+    // Elimina la confirmación solo si coincide el identificador y el estado admitido.
     suspend fun resolver(requestId: String, soloPrimerEnvio: Boolean = false): Boolean =
         withContext(Dispatchers.IO) {
             synchronized(accesoArchivos) {
@@ -75,6 +79,7 @@ class ConfirmacionesPendientes(directorio: File, usuarioId: UUID, tipo: Tipo) {
             }
         }
 
+    // Lee y decodifica el estado pendiente almacenado en el archivo local.
     private fun leerArchivo(): ConfirmacionPendiente? {
         val contenido = try {
             archivo.readFully().decodeToString()
@@ -105,6 +110,7 @@ class ConfirmacionesPendientes(directorio: File, usuarioId: UUID, tipo: Tipo) {
         }
     }
 
+    // Serializa y guarda el estado pendiente en el archivo local.
     private fun escribirArchivo(confirmacion: ConfirmacionPendiente?) {
         val datos = JSONObject()
         if (confirmacion != null) {
@@ -135,6 +141,7 @@ class ConfirmacionesPendientes(directorio: File, usuarioId: UUID, tipo: Tipo) {
     }
 }
 
+// Lee el cuerpo de rechazo del servidor para extraer el motivo de la operación.
 internal fun leerCuerpoRechazo(respuesta: Response<*>): JSONObject? {
     if (respuesta.code() != 404 && respuesta.code() != 422) return null
 
@@ -146,10 +153,12 @@ internal fun leerCuerpoRechazo(respuesta: Response<*>): JSONObject? {
     }
 }
 
+// Determina si la respuesta corresponde a un rechazo definitivo de la operación.
 internal fun esRechazoDefinitivo(respuesta: Response<*>): Boolean =
     esRechazoDefinitivo(respuesta.code(), leerCuerpoRechazo(respuesta))
 
 // Estos rechazos de FastAPI ocurren después de comprobar el request_id y antes de insertar.
+// Determina si la respuesta corresponde a un rechazo definitivo de la operación.
 internal fun esRechazoDefinitivo(codigo: Int, cuerpo: JSONObject?): Boolean {
     val detalle = cuerpo?.opt("detail") as? String ?: return false
     return when (codigo) {

@@ -19,6 +19,7 @@ import com.qori.app.viewmodel.AccountsViewModel
 import java.text.NumberFormat
 import java.util.Locale
 
+// Compone la pantalla de cuentas con el estado disponible y conecta las acciones del usuario.
 @Composable
 fun AccountsScreen(
     token: String,
@@ -245,6 +246,7 @@ fun AccountsScreen(
     }
 }
 
+// Formatea un importe con la moneda correspondiente para mostrarlo en pantalla.
 private fun formatMoney(
     currency: String,
     amount: java.math.BigDecimal

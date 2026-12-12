@@ -13,6 +13,7 @@ from services.saldos import AVAILABLE_BALANCE_SQL
 
 
 # "HU 9 aquí empieza"
+# Registra un gasto confirmado validando idempotencia, cuenta, categoría y saldo.
 def registrar_gasto(
     engine: Engine, user_id: UUID, account_id: UUID, category_id: UUID,
     occurred_on: date, amount: Decimal, request_id: UUID,

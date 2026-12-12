@@ -44,6 +44,7 @@ private val formatoFechaIndicador = DateTimeFormatter.ofPattern("dd/MM/uuuu")
 
 @Composable
 // "HU 20 aquí empieza"
+// Indicadores dashboard y presenta la información en el componente de interfaz.
 internal fun IndicadoresDashboard(token: String, modelo: DashboardViewModel) {
     var menu by remember { mutableStateOf(false) }
     val rango = modelo.rangoConsultado
@@ -116,6 +117,7 @@ internal fun IndicadoresDashboard(token: String, modelo: DashboardViewModel) {
     }
 }
 
+// Obtiene la etiqueta traducida del período del dashboard.
 @Composable
 private fun etiquetaPeriodo(periodo: PeriodoDashboard): String = stringResource(
     when (periodo) {
@@ -125,6 +127,7 @@ private fun etiquetaPeriodo(periodo: PeriodoDashboard): String = stringResource(
     }
 )
 
+// Presenta la fecha del indicador y permite cambiarla mediante la acción recibida.
 @Composable
 private fun FechaIndicador(etiqueta: String, fecha: LocalDate, seleccionar: (LocalDate) -> Unit) {
     val contexto = LocalContext.current

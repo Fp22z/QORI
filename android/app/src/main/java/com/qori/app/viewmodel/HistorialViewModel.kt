@@ -61,12 +61,14 @@ internal class HistorialViewModel(
     val hayMas: Boolean get() = siguiente != null
     private var consulta: Job? = null
 
+    // Edita filtros y actualiza el estado visible con el resultado o el error.
     fun editarFiltros(nuevos: FiltrosHistorial) {
         if (anulando) return
         filtros = nuevos
         errorFechas = null
     }
 
+    // Aplicar filtros y actualiza el estado visible con el resultado o el error.
     fun aplicarFiltros(token: String) {
         if (anulando) return
         val desde = filtros.desde
@@ -80,14 +82,17 @@ internal class HistorialViewModel(
         recargar(token)
     }
 
+    // Recargar y actualiza el estado visible con el resultado o el error.
     fun recargar(token: String) = consultar(token, cursor = null)
 
+    // Carga mas y actualiza el estado visible con el resultado o el error.
     fun cargarMas(token: String) {
         if (cargando || anulando) return
         val cursor = siguiente ?: return
         consultar(token, cursor)
     }
 
+    // Anula el movimiento seleccionado y actualiza el historial o el mensaje de error.
     fun anular(token: String, id: String) {
         if (anulando || cargando || movimientos.none { it.id == id && it.permiteCambios }) return
         anulando = true
@@ -118,6 +123,7 @@ internal class HistorialViewModel(
         }
     }
 
+    // Construye el mensaje para anulación y actualiza el estado visible con el resultado o el error.
     private fun mensajeAnulacion(fallo: Exception): String {
         if (fallo is IOException) {
             return "No se pudo confirmar la anulación. Actualiza el historial o intenta de nuevo."
@@ -136,6 +142,7 @@ internal class HistorialViewModel(
         }
     }
 
+    // Consulta y actualiza el estado visible con el resultado o el error.
     private fun consultar(token: String, cursor: CursorHistorial?, conservarLista: Boolean = false) {
         if (anulando) return
         consulta?.cancel()

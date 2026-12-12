@@ -16,6 +16,7 @@ from test_movimientos import movimientos
 
 
 class DesactivarCuentasTest(unittest.TestCase):
+    # Prepara cuentas y movimientos SQLite para probar su desactivación.
     def setUp(self):
         self.usuario = UUID(int=1)
         self.otro = UUID(int=2)
@@ -55,11 +56,13 @@ class DesactivarCuentasTest(unittest.TestCase):
         self.cliente = TestClient(app)
         self.addCleanup(self.cliente.close)
 
+    # Ejecuta una transacción simulada sobre la base de prueba.
     @contextmanager
     def transaccion(self):
         with self.sql:
             yield self
 
+    # Ejecuta SQL adaptado a SQLite y simula fallos de base de datos.
     def execute(self, sentencia, params=None):
         sql = str(sentencia)
         self.consultas.append(sql)
@@ -71,15 +74,18 @@ class DesactivarCuentasTest(unittest.TestCase):
         valores = {k: str(v) if isinstance(v, UUID) else v for k, v in params.items()}
         return Resultado(self.sql.execute(comando, valores).fetchone())
 
+    # Envía una solicitud para archivar la cuenta recibida.
     def archivar(self, cuenta=None):
         return self.cliente.patch(f"/cuentas/{cuenta or self.cuenta}/desactivar")
 
+    # Lee el estado y saldo inicial guardados para la cuenta.
     def estado(self, cuenta=None):
         return tuple(self.sql.execute(
             "SELECT status, archived_at, opening_balance FROM accounts WHERE id = ?",
             (str(cuenta or self.cuenta),)
         ).fetchone())
 
+    # Inserta un movimiento de prueba con el estado e idempotencia solicitados.
     def movimiento(self, tipo, importe, estado="CONFIRMED", clave=None, huella=None):
         self.sql.execute("INSERT INTO transactions VALUES (?, ?, ?, ?, ?, ?, ?, ?)", (
             str(UUID(int=42 if tipo == "INCOME" else 43)),
@@ -87,6 +93,7 @@ class DesactivarCuentasTest(unittest.TestCase):
         ))
         self.sql.commit()
 
+    # Verifica que archivar conserve el historial y que repetir no vuelva a escribir.
     def test_archiva_sin_borrar_historial_ni_tocar_importes_y_repetir_no_escribe(self):
         self.sql.execute("UPDATE accounts SET opening_balance = 80 WHERE id = ?", (str(self.cuenta),))
         self.movimiento("INCOME", 25)
@@ -107,6 +114,7 @@ class DesactivarCuentasTest(unittest.TestCase):
         self.assertEqual(self.estado(), despues)
         self.assertEqual(sum("UPDATE qori.accounts" in sql for sql in self.consultas), 1)
 
+    # Verifica que las cuentas ajenas e inexistentes produzcan la misma respuesta.
     def test_protege_cuentas_ajenas_e_inexistentes(self):
         ajena = self.archivar(self.ajena)
         inexistente = self.archivar(UUID(int=99))
@@ -115,6 +123,7 @@ class DesactivarCuentasTest(unittest.TestCase):
         self.assertEqual(self.estado(self.ajena)[0], "ACTIVE")
         self.assertFalse(any("UPDATE qori.accounts" in sql for sql in self.consultas))
 
+    # Verifica que un saldo distinto de cero por movimientos o transferencias impida archivar.
     def test_no_archiva_con_saldo_positivo_o_negativo_y_cuenta_transferencias(self):
         for origen, destino in (
             (self.cuenta, self.otra_cuenta),
@@ -131,6 +140,7 @@ class DesactivarCuentasTest(unittest.TestCase):
                 self.assertEqual(respuesta.json()["detail"]["code"], "CUENTA_CON_SALDO")
                 self.assertEqual(self.estado()[0], "ACTIVE")
 
+    # Verifica que reservas y operaciones pendientes bloqueen la desactivación.
     def test_bloquea_reservas_y_confirmaciones_pendientes(self):
         self.sql.execute("INSERT INTO goal_reservations VALUES (?, 10, 'ACTIVE')", (str(self.cuenta),))
         self.sql.commit()
@@ -153,6 +163,7 @@ class DesactivarCuentasTest(unittest.TestCase):
         self.assertEqual(transferencia.json()["detail"]["code"], "CUENTA_CON_PENDIENTES")
         self.assertEqual(self.estado()[0], "ACTIVE")
 
+    # Verifica que no se registren ingresos ni gastos en una cuenta archivada.
     def test_ingresos_y_gastos_nuevos_rechazan_una_cuenta_archivada(self):
         self.assertEqual(self.archivar().status_code, 204)
         datos = {
@@ -165,6 +176,7 @@ class DesactivarCuentasTest(unittest.TestCase):
             self.assertEqual(respuesta.status_code, 404, respuesta.text)
         self.assertFalse(any("INSERT INTO qori.transactions" in sql for sql in self.consultas))
 
+    # Verifica que un reintento idempotente conserve el ingreso tras archivar la cuenta.
     def test_reintento_de_ingreso_confirmado_conserva_su_id_despues_del_archivado(self):
         categoria = UUID(int=30)
         clave = UUID(int=31)
@@ -182,10 +194,12 @@ class DesactivarCuentasTest(unittest.TestCase):
         self.assertEqual(respuesta.json(), {"id": str(UUID(int=42))})
         self.assertFalse(any("INSERT INTO qori.transactions" in sql for sql in self.consultas))
 
+    # Verifica que errores de sesión y base de datos se traduzcan sin alterar la cuenta.
     def test_sesion_invalida_y_fallo_de_base_de_datos(self):
         self.fallo = True
         self.assertEqual(self.archivar().status_code, 503)
 
+        # Simula la dependencia de autenticación rechazando la solicitud.
         def denegar():
             raise HTTPException(401, "Sesión inválida")
 
@@ -197,17 +211,22 @@ class DesactivarCuentasTest(unittest.TestCase):
 
 
 class Resultado:
+    # Conserva la fila devuelta por la consulta simulada.
     def __init__(self, row):
         self.row = row
 
+    # Expone el resultado en el formato mappings de SQLAlchemy.
     def mappings(self):
         return self
 
+    # Devuelve la fila o None cuando la consulta no encuentra registros.
     def one_or_none(self):
         return self.row
 
+    # Devuelve la única fila solicitada.
     def one(self):
         return self.row
 
+    # Devuelve el primer valor de la fila o None si no existe.
     def scalar_one_or_none(self):
         return None if self.row is None else self.row[0]

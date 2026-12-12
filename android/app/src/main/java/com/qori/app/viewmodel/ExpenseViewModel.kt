@@ -44,6 +44,7 @@ class ExpenseViewModel(
     var errorImporte by mutableStateOf<String?>(null)
         private set
 
+    // Limpia error importe y actualiza el estado visible con el resultado o el error.
     fun limpiarErrorImporte() {
         errorImporte = null
     }
@@ -63,6 +64,7 @@ class ExpenseViewModel(
     var pendiente by mutableStateOf<ConfirmacionPendiente?>(null)
         private set
 
+    // Carga datos y actualiza el estado visible con el resultado o el error.
     fun cargarDatos(token: String) {
         if (saving || verificando) return
         cargaActual?.cancel()
@@ -115,6 +117,7 @@ class ExpenseViewModel(
         }
     }
 
+    // Construye el mensaje para carga y actualiza el estado visible con el resultado o el error.
     private fun mensajeCarga(code: Int): String {
         return if (code == 401) {
             "Tu sesión expiró. Vuelve a iniciar sesión."
@@ -123,6 +126,7 @@ class ExpenseViewModel(
         }
     }
 
+    // Prepara gasto y actualiza el estado visible con el resultado o el error.
     fun prepararGasto(
         token: String,
         accountId: String,
@@ -195,6 +199,7 @@ class ExpenseViewModel(
         enviarGasto(token, confirmacion)
     }
 
+    // Envíar gasto y actualiza el estado visible con el resultado o el error.
     private fun enviarGasto(token: String, propuesta: ConfirmacionPendiente) {
         saving = true
         saved = false
@@ -281,6 +286,7 @@ class ExpenseViewModel(
         }
     }
 
+    // Verifica confirmación y actualiza el estado visible con el resultado o el error.
     fun verificarConfirmacion(token: String) {
         val consultada = pendiente ?: return
         if (saving || verificando || cargaActual?.isActive == true) return
@@ -310,6 +316,7 @@ class ExpenseViewModel(
         }
     }
 
+    // Consume guardado y actualiza el estado visible con el resultado o el error.
     fun consumirGuardado() {
         saved = false
     }

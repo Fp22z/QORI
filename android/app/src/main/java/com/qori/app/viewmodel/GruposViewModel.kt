@@ -57,6 +57,7 @@ internal class GruposViewModel(private val repositorio: GruposRepository) : View
     private var consulta: Job? = null
     private var opciones: Job? = null
 
+    // Abre y actualiza el estado visible con el resultado o el error.
     fun abrir(token: String, id: String?) {
         if (guardando) return
         grupoId = id
@@ -64,6 +65,7 @@ internal class GruposViewModel(private val repositorio: GruposRepository) : View
         cargar(token)
     }
 
+    // Carga los datos del dominio y publica el resultado o el error de consulta en el estado de pantalla.
     fun cargar(token: String) {
         consulta?.cancel()
         errorLista = null
@@ -91,6 +93,7 @@ internal class GruposViewModel(private val repositorio: GruposRepository) : View
         }
     }
 
+    // Carga opciones y actualiza el estado visible con el resultado o el error.
     fun cargarOpciones(token: String, esIngreso: Boolean, moneda: String?) {
         opciones?.cancel()
         cuentas = null
@@ -112,15 +115,18 @@ internal class GruposViewModel(private val repositorio: GruposRepository) : View
         }
     }
 
+    // Limpia error y actualiza el estado visible con el resultado o el error.
     fun limpiarError() {
         errorOperacion = null
     }
 
+    // Consume completado y actualiza el estado visible con el resultado o el error.
     fun consumirCompletado() {
         completado = false
     }
 
     // "HU 27 aquí empieza"
+    // Crea y actualiza el estado visible con el resultado o el error.
     fun crear(token: String, nombre: String, solicitud: String) {
         if (nombre.trim().isEmpty() || nombre.trim().codePointCount(0, nombre.trim().length) > 120) {
             errorOperacion = R.string.group_invalid_name
@@ -134,6 +140,7 @@ internal class GruposViewModel(private val repositorio: GruposRepository) : View
     }
 
     // "HU 28 aquí empieza"
+    // Invita y actualiza el estado visible con el resultado o el error.
     fun invitar(token: String, correo: String) {
         val id = grupoId ?: return
         if (!Patterns.EMAIL_ADDRESS.matcher(correo.trim()).matches()) {
@@ -143,6 +150,7 @@ internal class GruposViewModel(private val repositorio: GruposRepository) : View
         escribir(token) { repositorio.invitar(token, id, correo.trim()) }
     }
 
+    // Responde y actualiza el estado visible con el resultado o el error.
     fun responder(token: String, id: String, aceptar: Boolean) {
         escribir(token) {
             repositorio.responder(token, id, aceptar)
@@ -151,6 +159,7 @@ internal class GruposViewModel(private val repositorio: GruposRepository) : View
     }
 
     // "HU 29 aquí empieza"
+    // Guarda gasto y actualiza el estado visible con el resultado o el error.
     fun guardarGasto(
         token: String,
         cuenta: String,
@@ -195,6 +204,7 @@ internal class GruposViewModel(private val repositorio: GruposRepository) : View
     }
 
     // "HU 31 aquí empieza"
+    // Liquida y actualiza el estado visible con el resultado o el error.
     fun liquidar(token: String, deuda: DeudaGrupo, cuenta: String, categoria: String, texto: String, solicitud: String) {
         val grupo = grupoId ?: return
         val importe = normalizarImporteMovimiento(texto)
@@ -210,12 +220,14 @@ internal class GruposViewModel(private val repositorio: GruposRepository) : View
         }
     }
 
+    // Recibe y actualiza el estado visible con el resultado o el error.
     fun recibir(token: String, recepcion: RecepcionGrupo, cuenta: String, categoria: String) {
         val grupo = grupoId ?: return
         if (!validarMovimiento(cuenta, categoria, recepcion.importe.toPlainString())) return
         escribir(token) { repositorio.recibir(token, grupo, recepcion.id, RecibirGrupoRequest(cuenta, categoria)) }
     }
 
+    // Valida movimiento y actualiza el estado visible con el resultado o el error.
     private fun validarMovimiento(cuenta: String, categoria: String, importe: String): Boolean {
         errorOperacion = when {
             cuenta.isBlank() -> R.string.ui_seleccionar_cuenta
@@ -226,6 +238,7 @@ internal class GruposViewModel(private val repositorio: GruposRepository) : View
         return errorOperacion == null
     }
 
+    // Escribe y actualiza el estado visible con el resultado o el error.
     private fun escribir(token: String, operacion: suspend () -> Unit) {
         if (guardando) return
         guardando = true
@@ -247,6 +260,7 @@ internal class GruposViewModel(private val repositorio: GruposRepository) : View
         }
     }
 
+    // Devuelve el error de grupo y actualiza el estado visible con el resultado o el error.
     private fun errorGrupo(e: Exception): Int {
         if (e is IOException) return R.string.group_connection
         if (e !is HttpException) return R.string.group_unavailable

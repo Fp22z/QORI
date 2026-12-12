@@ -6,6 +6,7 @@ from sqlalchemy import text
 
 
 # "HU 26 aquí empieza"
+# Lista las metas y calcula el porcentaje reservado de cada objetivo.
 def listar_metas(conexion, user_id):
     filas = conexion.execute(text("""
         SELECT g.id, g.name, g.target_amount, g.currency, g.status,
@@ -22,10 +23,12 @@ def listar_metas(conexion, user_id):
     ]
 
 
+# Calcula el avance porcentual y evita dividir entre un objetivo nulo o negativo.
 def porcentaje_meta(reservado: Decimal, objetivo: Decimal) -> Decimal:
     return round(reservado * 100 / objetivo, 2) if objetivo > 0 else Decimal("0")
 
 
+# Crea una meta o devuelve la existente cuando se reintenta la misma solicitud.
 def crear_meta(conexion, user_id, datos):
     parametros = {**datos.model_dump(), "user_id": user_id}
     meta = conexion.execute(text("""
@@ -48,6 +51,7 @@ def crear_meta(conexion, user_id, datos):
     """), parametros).mappings().one_or_none()
 
 
+# Actualiza una meta editable y registra los cambios en auditoría.
 def editar_meta(conexion, user_id, meta_id, datos):
     parametros = {**datos.model_dump(), "user_id": user_id, "meta_id": meta_id}
     anterior = conexion.execute(text("""
@@ -70,6 +74,7 @@ def editar_meta(conexion, user_id, meta_id, datos):
     return meta
 
 
+# Guarda en auditoría los valores anteriores y posteriores de una meta.
 def registrar_cambio(conexion, user_id, accion, request_id, antes, despues):
     conexion.execute(text("""
         INSERT INTO qori.audit_logs

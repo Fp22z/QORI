@@ -13,12 +13,14 @@ class IncomeRepository(
     private val apiService: ApiService = RetrofitClient.apiService
 ) {
 
+    // Obtiene cuentas desde el repositorio y procesa la respuesta del servicio.
     suspend fun obtenerCuentas(
         token: String
     ): Response<List<AccountResponse>> {
         return apiService.listAccounts(token)
     }
 
+    // Obtiene categorías desde el repositorio y procesa la respuesta del servicio.
     suspend fun obtenerCategorias(
         token: String
     ): Response<List<CategoryResponse>> {
@@ -28,6 +30,7 @@ class IncomeRepository(
         )
     }
 
+    // Registra ingreso desde el repositorio y procesa la respuesta del servicio.
     suspend fun registrarIngreso(
         token: String,
         ingreso: CreateIncomeRequest
@@ -38,6 +41,7 @@ class IncomeRepository(
         )
     }
 
+    // Verifica confirmación desde el repositorio y procesa la respuesta del servicio.
     suspend fun verificarConfirmacion(
         token: String,
         requestId: String

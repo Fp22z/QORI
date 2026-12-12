@@ -31,6 +31,7 @@ class FilaReporte(BaseModel):
     participante: str | None = None
 
 
+# Valida los filtros y devuelve el reporte solicitado para el usuario autenticado.
 @router.get("/{tipo}", response_model=list[FilaReporte])
 def consultar(tipo: Literal["movimientos", "planificacion", "grupo"], desde: date, hasta: date,
               moneda: Literal["PEN", "USD"], grupo: UUID | None = None,

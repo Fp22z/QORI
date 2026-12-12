@@ -29,6 +29,7 @@ import java.time.LocalDate
 import java.util.concurrent.CopyOnWriteArrayList
 
 class DashboardViewModelTest {
+    // Verifica el comportamiento: consulta mes actual y anterior incluso con cambio de año.
     @Test
     fun consultaMesActualYAnteriorInclusoConCambioDeAnio() = runBlocking {
         val caso = Escenario(this)
@@ -49,6 +50,7 @@ class DashboardViewModelTest {
         assertFalse(caso.modelo.cargando)
     }
 
+    // Verifica el comportamiento: rechaza rango invertido y recarga el ultimo rango aplicado.
     @Test
     fun rechazaRangoInvertidoYRecargaElUltimoRangoAplicado() = runBlocking {
         val caso = Escenario(this)
@@ -71,6 +73,7 @@ class DashboardViewModelTest {
         assertTrue(caso.modelo.indicadores!!.isEmpty())
     }
 
+    // Verifica el comportamiento: conserva exactitud y separa los indicadores por moneda.
     @Test
     fun conservaExactitudYSeparaLosIndicadoresPorMoneda() = runBlocking {
         val caso = Escenario(this)
@@ -82,6 +85,7 @@ class DashboardViewModelTest {
         assertEquals(BigDecimal("-5.25"), monedas.getValue("USD").balance)
     }
 
+    // Verifica el comportamiento: muestra error de conexión y permite reintentar sin mostrar datos antiguos.
     @Test
     fun muestraErrorDeConexionYPermiteReintentarSinMostrarDatosAntiguos() = runBlocking {
         val caso = Escenario(this)
@@ -101,6 +105,7 @@ class DashboardViewModelTest {
         assertTrue(caso.modelo.indicadores!!.isEmpty())
     }
 
+    // Verifica el comportamiento: error 401 limpia los indicadores y sesión nueva empieza vacía.
     @Test
     fun error401LimpiaLosIndicadoresYSesionNuevaEmpiezaVacia() = runBlocking {
         val caso = Escenario(this)
@@ -138,7 +143,9 @@ class DashboardViewModelTest {
             .addConverterFactory(GsonConverterFactory.create()).build().create(ApiService::class.java)
         val modelo = nuevoModelo()
 
+        // Crea un modelo nuevo con el repositorio y el alcance de prueba.
         fun nuevoModelo() = DashboardViewModel(IndicadoresRepository(api), { LocalDate.of(2026, 1, 18) }, alcance)
+        // Espera a que termine el trabajo asíncrono y se publique el estado que comprueba la prueba.
         suspend fun esperar() {
             val trabajos = alcance.coroutineContext.job.children.toList()
             withTimeout(5_000) { trabajos.joinAll() }

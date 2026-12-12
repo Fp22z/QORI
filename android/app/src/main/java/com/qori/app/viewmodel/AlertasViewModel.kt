@@ -20,13 +20,16 @@ internal class AlertasViewModel(private val repo: AlertasRepository) : ViewModel
     var error by mutableStateOf<Int?>(null)
         private set
 
+    // Carga los datos del dominio y publica el resultado o el error de consulta en el estado de pantalla.
     fun cargar(token: String) = ejecutar { avisos = repo.listar(token) }
 
+    // Marca leida y actualiza el estado visible con el resultado o el error.
     fun marcarLeida(token: String, aviso: String) = ejecutar {
         repo.marcarLeida(token, aviso)
         avisos = avisos.map { if (it.id == aviso) it.copy(leida = true) else it }
     }
 
+    // Ejecuta una operación asíncrona y centraliza el manejo de errores del modelo de vista.
     private fun ejecutar(accion: suspend () -> Unit) {
         if (ocupado) return
         ocupado = true

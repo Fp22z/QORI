@@ -15,6 +15,7 @@ class ExportarReporteTest {
         "Pagador", "Participante", "Importe", "Límite", "Restante", "Porcentaje"
     )
 
+    // Verifica el comportamiento: hu 40 conserva el período la moneda el importe y los encabezados.
     @Test
     fun hu40ConservaElPeriodoLaMonedaElImporteYLosEncabezados() {
         val reporte = resultado(nombre = "Comida", importe = "-12.30")
@@ -27,6 +28,7 @@ class ExportarReporteTest {
         assertEquals(2, filas.size)
     }
 
+    // Verifica el comportamiento: hu 40 escapa comillas y conserva los nombres como texto.
     @Test
     fun hu40EscapaComillasYConservaLosNombresComoTexto() {
         val reporte = resultado(nombre = "=Nombre(\"x,y\")", importe = "10.25")
@@ -35,6 +37,7 @@ class ExportarReporteTest {
         assertTrue(csv.contains("\"10.25\""))
     }
 
+    // Prepara o comprueba el escenario de prueba para resultado.
     private fun resultado(nombre: String, importe: String) = ResultadoReporte(
         tipo = TipoReporte.MOVIMIENTOS,
         desde = "2026-12-01",

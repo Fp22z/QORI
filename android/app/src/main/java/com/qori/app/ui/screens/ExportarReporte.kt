@@ -3,6 +3,7 @@ package com.qori.app.ui.screens
 import com.qori.app.viewmodel.ResultadoReporte
 
 // "HU 40 aquí empieza"
+// Genera el CSV del reporte aplicando los encabezados y etiquetas proporcionados.
 internal fun reporteCsv(reporte: ResultadoReporte, encabezados: List<String>, etiqueta: (String) -> String): String {
     val filas = reporte.filas.map { dato ->
         listOf(

@@ -33,6 +33,7 @@ private val LightColorScheme = lightColorScheme(
     */
 )
 
+// Aplica el tema visual de Qori al contenido de la aplicación.
 @Composable
 fun ProyectoQoriTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),

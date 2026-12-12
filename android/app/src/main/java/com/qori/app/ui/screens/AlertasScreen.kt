@@ -28,6 +28,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 // "HU 35 aquí empieza"
+// Compone la pantalla de alertas con el estado disponible y conecta las acciones del usuario.
 @Composable
 internal fun AlertasScreen(token: String, modelo: AlertasViewModel, volver: () -> Unit) {
     BackHandler(onBack = volver)

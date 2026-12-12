@@ -21,6 +21,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
+// Compone la pantalla de creación de cuentas con el estado disponible y conecta las acciones del usuario.
 @Composable
 fun CreateAccountScreen(
     token: String,
@@ -183,6 +184,7 @@ fun CreateAccountScreen(
     }
 }
 
+// Permite seleccionar una cuenta y devuelve la elección al formulario.
 @Composable
 internal fun AccountSelector(
     label: String,

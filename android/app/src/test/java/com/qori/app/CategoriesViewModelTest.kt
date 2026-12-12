@@ -25,6 +25,7 @@ import retrofit2.converter.gson.GsonConverterFactory
 import java.util.concurrent.CopyOnWriteArrayList
 
 class CategoriesViewModelTest {
+    // Verifica el comportamiento: crea con el tipo seleccionado evita duplicados y recarga.
     @Test
     fun creaConElTipoSeleccionadoEvitaDuplicadosYRecarga() = runBlocking {
         val caso = Escenario(this)
@@ -42,6 +43,7 @@ class CategoriesViewModelTest {
         assertTrue(caso.modelo.cerrarFormulario)
     }
 
+    // Verifica el comportamiento: renombra solo el nombre y rechaza edición del sistema.
     @Test
     fun renombraSoloElNombreYRechazaEdicionDelSistema() = runBlocking {
         val caso = Escenario(this)
@@ -56,6 +58,7 @@ class CategoriesViewModelTest {
         assertEquals(setOf("name"), caso.cuerpo(1).keySet())
     }
 
+    // Verifica el comportamiento: archiva con confirmación resuelta y recarga el estado.
     @Test
     fun archivaConConfirmacionResueltaYRecargaElEstado() = runBlocking {
         val caso = Escenario(this)
@@ -70,6 +73,7 @@ class CategoriesViewModelTest {
         assertEquals("Categoría desactivada.", caso.modelo.aviso)
     }
 
+    // Verifica el comportamiento: PENdiente local y nombre inválido no envían cambios.
     @Test
     fun pendienteLocalYNombreInvalidoNoEnvianCambios() = runBlocking {
         val caso = Escenario(this) { it == PROPIA }
@@ -83,6 +87,7 @@ class CategoriesViewModelTest {
         assertTrue(caso.modelo.errorOperacion.orEmpty().contains("pendiente"))
     }
 
+    // Verifica el comportamiento: muestra conflicto de nombre sin cerrar el formulario.
     @Test
     fun muestraConflictoDeNombreSinCerrarElFormulario() = runBlocking {
         val caso = Escenario(this)
@@ -100,6 +105,7 @@ class CategoriesViewModelTest {
         tienePendiente: suspend (String) -> Boolean = { false }
     ) {
         val solicitudes = CopyOnWriteArrayList<Request>()
+        // Construye la respuesta JSON de una categoría propia activa o archivada.
         @Volatile var conflicto = false
         @Volatile private var archivada = false
         private fun propia() = """{"id":"$PROPIA","name":"Salario","is_system":false,"status":"${if (archivada) "ARCHIVED" else "ACTIVE"}"}"""
@@ -127,16 +133,19 @@ class CategoriesViewModelTest {
             .addConverterFactory(GsonConverterFactory.create()).build().create(ApiService::class.java)
         val modelo = CategoriesViewModel(CategoriesRepository(api), tienePendiente, alcance)
 
+        // Serializa el cuerpo JSON del elemento indicado para la respuesta simulada.
         fun cuerpo(indice: Int) = Buffer().let {
             checkNotNull(solicitudes[indice].body()).writeTo(it)
             JsonParser.parseString(it.readUtf8()).asJsonObject
         }
 
+        // Ejecuta la consulta inicial del escenario y espera a que se estabilice el modelo.
         suspend fun cargar() {
             modelo.cargarCategorias(TOKEN)
             esperar()
         }
 
+        // Espera a que termine el trabajo asíncrono y se publique el estado que comprueba la prueba.
         suspend fun esperar() {
             withTimeout(5_000) {
                 while (true) {

@@ -41,6 +41,7 @@ internal class EditAccountViewModel(
     var error by mutableStateOf<String?>(null)
         private set
 
+    // Carga los datos del dominio y publica el resultado o el error de consulta en el estado de pantalla.
     fun cargar(token: String) {
         if (cargando || guardando || cuenta != null) return
         cargando = true
@@ -62,6 +63,7 @@ internal class EditAccountViewModel(
         }
     }
 
+    // Guarda y actualiza el estado visible con el resultado o el error.
     fun guardar(token: String, nombre: String, tipo: String) {
         if (cargando || guardando || guardado || cuenta == null) return
 
@@ -92,10 +94,12 @@ internal class EditAccountViewModel(
         }
     }
 
+    // Consume guardado y actualiza el estado visible con el resultado o el error.
     fun consumirGuardado() {
         guardado = false
     }
 
+    // Lee cuenta y actualiza el estado visible con el resultado o el error.
     private fun leerCuenta(respuesta: Response<AccountEditResponse>): AccountEditResponse {
         if (!respuesta.isSuccessful) throw HttpException(respuesta)
         val datos = requireNotNull(respuesta.body())
@@ -105,6 +109,7 @@ internal class EditAccountViewModel(
         return datos
     }
 
+    // Construye el mensaje para error y actualiza el estado visible con el resultado o el error.
     private fun mensajeError(error: Exception, accion: String): String = when (error) {
         is HttpException -> when (error.code()) {
             401 -> "Tu sesión expiró. Vuelve a iniciar sesión."

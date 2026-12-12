@@ -16,6 +16,7 @@ class MainActivity : ComponentActivity() {
 
     private val pedirRedLocal = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
+    // Inicializa la actividad, configura la interfaz y restaura la sesión disponible.
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 

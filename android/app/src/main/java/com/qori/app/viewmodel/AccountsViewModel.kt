@@ -40,6 +40,7 @@ class AccountsViewModel(
     var errorDesactivacion by mutableStateOf<String?>(null)
         private set
 
+    // Carga cuentas y actualiza el estado visible con el resultado o el error.
     fun cargarCuentas(token: String) {
         if (desactivando) return
         cargaActual?.cancel()
@@ -72,6 +73,7 @@ class AccountsViewModel(
         }
     }
 
+    // Desactiva cuenta y actualiza el estado visible con el resultado o el error.
     fun desactivarCuenta(token: String, cuentaId: String) {
         if (desactivando || accounts?.none { it.id == cuentaId } != false) return
 
@@ -141,6 +143,7 @@ class AccountsViewModel(
         }
     }
 
+    // Reintenta la carga de cuentas y publica el resultado o el error en pantalla.
     fun reintentar(token: String) {
         cargarCuentas(token)
     }

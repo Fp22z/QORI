@@ -39,6 +39,7 @@ class AuthViewModelTest {
     @get:Rule
     val temporales = TemporaryFolder()
 
+    // Verifica el comportamiento: un 401 privado cierra la sesión vigente.
     @Test
     fun un401PrivadoCierraLaSesionVigente() = runBlocking {
         conEscenario {
@@ -54,13 +55,16 @@ class AuthViewModelTest {
         }
     }
 
+    // Verifica el comportamiento: un 401 tardio de a no cierra la sesión de b.
     @Test
     fun un401TardioDeANoCierraLaSesionDeB() = comprobar401Tardio(USUARIO_B)
 
+    // Verifica el comportamiento: un 401 tardio no cierra un nuevo login del mismo usuario con el mismo token.
     @Test
     fun un401TardioNoCierraUnNuevoLoginDelMismoUsuarioConElMismoToken() =
         comprobar401Tardio(USUARIO_A)
 
+    // Comprueba que una respuesta 401 tardía no cierre la sesión iniciada después.
     private fun comprobar401Tardio(nuevoUsuario: UUID) = runBlocking {
         conEscenario {
             iniciar()
@@ -94,6 +98,7 @@ class AuthViewModelTest {
         }
     }
 
+    // Verifica el comportamiento: credenciales incorrectas no disparan expiracion global.
     @Test
     fun credencialesIncorrectasNoDisparanExpiracionGlobal() = runBlocking {
         conEscenario {
@@ -113,6 +118,7 @@ class AuthViewModelTest {
         }
     }
 
+    // Verifica el comportamiento: rechazar auth me no abre una sesión ni produce un aviso de expiracion privada.
     @Test
     fun rechazarAuthMeNoAbreUnaSesionNiProduceUnAvisoDeExpiracionPrivada() = runBlocking {
         conEscenario {
@@ -124,6 +130,7 @@ class AuthViewModelTest {
         }
     }
 
+    // Verifica el comportamiento: el logout es local e inmediato aunque falle el cierre remoto.
     @Test
     fun elLogoutEsLocalEInmediatoAunqueFalleElCierreRemoto() = runBlocking {
         conEscenario {
@@ -145,6 +152,7 @@ class AuthViewModelTest {
         }
     }
 
+    // Verifica el comportamiento: no duplica login mientras auth me sigue en curso.
     @Test
     fun noDuplicaLoginMientrasAuthMeSigueEnCurso() = runBlocking {
         conEscenario {
@@ -158,6 +166,7 @@ class AuthViewModelTest {
         }
     }
 
+    // Verifica el comportamiento: cerrar y cambiar de cuenta no toca los archivos PENdientes ni envía post financieros.
     @Test
     fun cerrarYCambiarDeCuentaNoTocaLosArchivosPendientesNiEnviaPostFinancieros() = runBlocking {
         val directorio = temporales.newFolder()
@@ -195,6 +204,7 @@ class AuthViewModelTest {
         }
     }
 
+    // Ejecuta el escenario con un alcance aislado y lo cancela al terminar o vencer el tiempo límite.
     private suspend fun CoroutineScope.conEscenario(bloque: suspend Escenario.() -> Unit) {
         val alcance = CoroutineScope(coroutineContext + SupervisorJob())
         try {
@@ -252,15 +262,18 @@ class AuthViewModelTest {
         val apiPublica = retrofit.create(ApiService::class.java)
         val auth = AuthViewModel(AuthRepository(apiPublica), alcance)
 
+        // Crea el repositorio de cuentas asociado a la sesión indicada.
         fun cuentas(sesion: AuthViewModel.Sesion): AccountsRepository =
             AccountsRepository(retrofit.crearApiPrivada(cliente) { auth.expirarSesion(sesion.generacion) })
 
+        // Inicia la sesión de prueba con el identificador de usuario indicado.
         suspend fun iniciar(id: UUID = USUARIO_A) {
             usuario = id
             auth.iniciarSesion("prueba@example.invalid", "prueba")
             esperarAuth()
         }
 
+        // Espera a que finalice la comprobación de autenticación en curso.
         suspend fun esperarAuth() {
             alcance.coroutineContext.job.children.toList().joinAll()
         }

@@ -42,6 +42,7 @@ class AuthViewModel(
     var aviso by mutableStateOf<Aviso?>(null)
         private set
 
+    // Inicia sesión, valida al usuario y publica el resultado en el estado de autenticación.
     fun iniciarSesion(correo: String, contrasena: String) {
         if (operacionEnCurso || sesionActual != null) return
         operacionEnCurso = true
@@ -67,6 +68,7 @@ class AuthViewModel(
         }
     }
 
+    // Verifica usuario y actualiza el estado visible con el resultado o el error.
     private suspend fun verificarUsuario(sesion: LoginResponse) {
         try {
             val respuesta = repository.obtenerUsuario(sesion.access_token)
@@ -87,9 +89,11 @@ class AuthViewModel(
         }
     }
 
+    // Sesión vigente y actualiza el estado visible con el resultado o el error.
     fun sesionVigente(generacion: UUID): Boolean =
         sesionActual?.generacion == generacion
 
+    // Expira únicamente la sesión cuya generación coincide con la respuesta no autorizada.
     fun expirarSesion(generacion: UUID) {
         // OkHttp emite el aviso desde su hilo. El estado de sesión cambia en el principal.
         viewModelScope.launch {
@@ -100,6 +104,7 @@ class AuthViewModel(
         }
     }
 
+    // Cierra sesión y actualiza el estado visible con el resultado o el error.
     fun cerrarSesion(generacion: UUID) {
         val sesion = sesionActual ?: return
         if (operacionEnCurso || sesion.generacion != generacion) return
@@ -122,6 +127,7 @@ class AuthViewModel(
         }
     }
 
+    // Actualiza perfil y actualiza el estado visible con el resultado o el error.
     fun actualizarPerfil(generacion: UUID, nombre: String, idioma: String) {
         val sesion = sesionActual ?: return
         if (sesion.generacion == generacion) {
@@ -129,6 +135,7 @@ class AuthViewModel(
         }
     }
 
+    // Consume aviso y actualiza el estado visible con el resultado o el error.
     fun consumirAviso() {
         aviso = null
     }

@@ -16,6 +16,7 @@ USUARIO = UUID(int=1)
 
 
 class CuentasConsultasTest(TestCase):
+    # Verifica que una cuenta en USD conserve su saldo inicial al crearla.
     def test_hu05_guarda_una_cuenta_usd_con_su_saldo_original(self):
         datos = cuentas.CreateAccountRequest(name="  Reserva  ", type="BANK", currency="USD", opening_balance="45.50")
         motor = MagicMock()
@@ -28,10 +29,12 @@ class CuentasConsultasTest(TestCase):
         self.assertEqual(parametros["name"], "Reserva")
         self.assertEqual((parametros["currency"], parametros["opening_balance"]), ("USD", Decimal("45.50")))
 
+    # Verifica que la creación de cuentas rechace monedas fuera del catálogo.
     def test_hu05_rechaza_moneda_fuera_del_catalogo(self):
         with self.assertRaises(ValidationError):
             cuentas.CreateAccountRequest(name="Caja", type="CASH", currency="EUR", opening_balance="0")
 
+    # Verifica que se listen las cuentas propias y que un resultado vacío sea válido.
     def test_hu06_lista_las_cuentas_del_usuario_y_admite_un_resultado_vacio(self):
         motor = MagicMock()
         conexion = motor.connect.return_value.__enter__.return_value
@@ -47,6 +50,7 @@ class CuentasConsultasTest(TestCase):
         self.assertEqual([llamada.args[1] for llamada in conexion.execute.call_args_list],
                          [{"user_id": USUARIO}, {"user_id": USUARIO}])
 
+    # Verifica que los selectores de categorías consulten por tipo de movimiento.
     def test_hu07_solicita_un_catalogo_para_cada_tipo_de_movimiento(self):
         motor = MagicMock()
         conexion = motor.connect.return_value.__enter__.return_value
@@ -61,6 +65,7 @@ class CuentasConsultasTest(TestCase):
         self.assertEqual([llamada.args[1]["type"] for llamada in conexion.execute.call_args_list],
                          ["INCOME", "EXPENSE"])
 
+    # Verifica que los saldos se sumen por separado para cada moneda.
     def test_hu10_suma_saldos_solo_dentro_de_la_misma_moneda(self):
         motor = MagicMock()
         conexion = motor.connect.return_value.__enter__.return_value

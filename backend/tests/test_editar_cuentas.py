@@ -13,11 +13,13 @@ from fastapi.testclient import TestClient
 from sqlalchemy.exc import IntegrityError
 
 
+# Importa el router de cuentas sustituyendo sus dependencias externas.
 def cargar_cuentas():
     ruta = Path(__file__).resolve().parents[1] / "routers" / "cuentas.py"
     spec = importlib.util.spec_from_file_location("cuentas_bajo_prueba", ruta)
     modulo = importlib.util.module_from_spec(spec)
 
+    # Impide que las pruebas dependan de una sesión real de Supabase.
     def sin_sesion_real(*args):
         raise AssertionError("Estas pruebas no usan Supabase")
 
@@ -34,6 +36,7 @@ cuentas = cargar_cuentas()
 
 
 class EdicionCuentasTest(unittest.TestCase):
+    # Prepara cuentas SQLite, el router y el cliente de prueba.
     def setUp(self):
         self.usuario = UUID(int=1)
         self.otro = UUID(int=2)
@@ -72,15 +75,18 @@ class EdicionCuentasTest(unittest.TestCase):
         self.cliente = TestClient(self.app)
         self.addCleanup(self.cliente.close)
 
+    # Simula una conexión de lectura a la base SQLite.
     @contextmanager
     def conectar(self):
         yield self
 
+    # Simula la transacción de escritura sobre la base SQLite.
     @contextmanager
     def transaccion(self):
         with self.sql:
             yield self
 
+    # Ejecuta SQL de cuenta y simula conflictos del índice de nombres activos.
     def execute(self, sentencia, params):
         sql = str(sentencia).replace("qori.", "")
         self.consultas.append((sql, params))
@@ -93,9 +99,11 @@ class EdicionCuentasTest(unittest.TestCase):
             raise IntegrityError(sql, params, diagnostico) from error
         return Resultado(dict(row) if row is not None else None)
 
+    # Construye la ruta para consultar o editar una cuenta.
     def ruta(self, id=None):
         return f"/cuentas/{id or self.cuenta}"
 
+    # Verifica que la consulta devuelva los datos actuales de la cuenta.
     def test_consulta_los_datos_actuales_de_la_cuenta(self):
         respuesta = self.cliente.get(self.ruta())
         self.assertEqual(respuesta.status_code, 200)
@@ -105,6 +113,7 @@ class EdicionCuentasTest(unittest.TestCase):
         })
         self.assertTrue(self.consultas[0][0].lstrip().startswith("SELECT"))
 
+    # Verifica que editar metadatos no cambie identidad, saldo ni movimientos.
     def test_actualiza_metadatos_sin_cambiar_identidad_saldo_ni_movimientos(self):
         respuesta = self.cliente.patch(self.ruta(), json={"name": "  Cuenta diaria  ", "type": "BANK"})
         self.assertEqual(respuesta.status_code, 200)
@@ -119,6 +128,7 @@ class EdicionCuentasTest(unittest.TestCase):
                          [(str(self.cuenta), "50.00")])
         self.assertEqual(len(self.consultas), 1)
 
+    # Verifica que cuentas ajenas, archivadas e inexistentes compartan el 404.
     def test_cuentas_ajenas_archivadas_o_inexistentes_comparten_el_404(self):
         for id in (self.ajena, self.archivada, UUID(int=99)):
             with self.subTest(id=id):
@@ -127,6 +137,7 @@ class EdicionCuentasTest(unittest.TestCase):
                 self.assertEqual((consulta.status_code, edicion.status_code), (404, 404))
                 self.assertEqual(consulta.json(), edicion.json())
 
+    # Verifica que se rechacen campos financieros, protegidos o mal formados.
     def test_rechaza_campos_financieros_y_datos_invalidos(self):
         validos = {"name": "Mi cuenta", "type": "CASH"}
         for datos in (
@@ -140,12 +151,15 @@ class EdicionCuentasTest(unittest.TestCase):
         self.assertEqual(self.cliente.get("/cuentas/invalida").status_code, 422)
         self.assertEqual(self.consultas, [])
 
+    # Verifica que un nombre duplicado produzca un conflicto sin cambiar la cuenta.
     def test_nombre_duplicado_da_409_y_conserva_la_cuenta(self):
         respuesta = self.cliente.patch(self.ruta(), json={"name": " RESERVA ", "type": "BANK"})
         self.assertEqual(respuesta.status_code, 409)
         self.assertEqual(self.cliente.get(self.ruta()).json()["name"], "Principal")
 
+    # Verifica que una sesión inválida no acceda a la base de datos.
     def test_sesion_invalida_no_accede_a_base_de_datos(self):
+        # Simula la dependencia de autenticación rechazando la solicitud.
         def denegar():
             raise HTTPException(401, "Sesión inválida")
 
@@ -156,11 +170,14 @@ class EdicionCuentasTest(unittest.TestCase):
 
 
 class Resultado:
+    # Conserva la fila para las respuestas simuladas de SQLAlchemy.
     def __init__(self, row):
         self.row = row
 
+    # Expone este resultado como mappings.
     def mappings(self):
         return self
 
+    # Devuelve la fila o None si la consulta no encontró una cuenta.
     def one_or_none(self):
         return self.row

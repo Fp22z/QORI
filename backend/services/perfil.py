@@ -7,6 +7,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from database import engine
 
 
+# Obtiene el nombre e idioma del perfil activo o usa los metadatos de registro.
 def consultar_perfil_publico(usuario: dict) -> tuple[str, str]:
     if usuario.get("id"):
         try:

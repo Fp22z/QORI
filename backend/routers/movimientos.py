@@ -34,6 +34,7 @@ class IncomeResponse(BaseModel):
     id: UUID
 
 
+# Registra un ingreso y convierte los rechazos del servicio en respuestas HTTP.
 @router.post("/movimientos/ingresos", status_code=201, response_model=IncomeResponse)
 def create_income(income: CreateIncomeRequest, user_id: UUID = Depends(require_user_id)):
     try:
@@ -58,6 +59,7 @@ class ExpenseResponse(BaseModel):
     id: UUID
 
 
+# Registra un gasto y convierte los rechazos del servicio en respuestas HTTP.
 @router.post("/movimientos/gastos", status_code=201, response_model=ExpenseResponse)
 def create_expense(expense: CreateExpenseRequest, user_id: UUID = Depends(require_user_id)):
     try:
@@ -74,6 +76,7 @@ class ConfirmationResponse(BaseModel):
     tipo: Literal["INCOME", "EXPENSE"] | None = None
 
 
+# Consulta si la solicitud de movimiento quedó registrada para el usuario.
 @router.get("/movimientos/confirmaciones/{request_id}", response_model=ConfirmationResponse)
 def get_confirmation(request_id: UUID, user_id: UUID = Depends(require_user_id)):
     try:
@@ -129,6 +132,7 @@ class HistoryResponse(BaseModel):
     categories: list[HistoryCategory] | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
+# Lista las cuentas del usuario para los filtros del historial.
 def history_accounts(connection, user_id: UUID) -> list[HistoryAccount]:
     rows = connection.execute(text("""
         SELECT id, name, currency FROM qori.accounts
@@ -138,6 +142,7 @@ def history_accounts(connection, user_id: UUID) -> list[HistoryAccount]:
     return [HistoryAccount(**row) for row in rows]
 
 
+# Lista las categorías usadas por movimientos conservados en el historial.
 def history_categories(connection, user_id: UUID) -> list[HistoryCategory]:
     # Incluimos categorías archivadas si tienen movimientos en el historial.
     rows = connection.execute(text("""
@@ -152,6 +157,7 @@ def history_categories(connection, user_id: UUID) -> list[HistoryCategory]:
 
 
 # "HU 19 aquí empieza"
+# Filtra y pagina los ingresos y gastos confirmados o anulados del usuario.
 @router.get("/movimientos", response_model=HistoryResponse)
 def list_movements(
     user_id: UUID = Depends(require_user_id),
@@ -248,12 +254,14 @@ class MovementCorrectionResponse(BaseModel):
     revision: str
 
 
+# Calcula una revisión para detectar cambios concurrentes en un movimiento.
 def movement_revision(row) -> str:
     actualizado = row["updated_at"].astimezone(timezone.utc).isoformat()
     version = f"{actualizado}|{row['amount']:.2f}|{row['occurred_on']}|{row['category_id']}"
     return sha256(version.encode()).hexdigest()
 
 
+# Rechaza movimientos inexistentes, no confirmados o no manuales.
 def require_correctable_movement(row):
     if row is None:
         raise HTTPException(404, "Movimiento no encontrado.")
@@ -261,6 +269,7 @@ def require_correctable_movement(row):
         raise HTTPException(409, "Solo se pueden corregir movimientos manuales confirmados.")
 
 
+# Devuelve los datos de un movimiento manual que se puede corregir.
 @router.get("/movimientos/{movement_id}/correccion", response_model=MovementCorrectionResponse)
 def get_movement_for_correction(movement_id: UUID, user_id: UUID = Depends(require_user_id)):
     try:
@@ -289,6 +298,7 @@ def get_movement_for_correction(movement_id: UUID, user_id: UUID = Depends(requi
     )
 
 
+# Corrige un movimiento si su revisión sigue vigente y el saldo lo permite.
 @router.patch("/movimientos/{movement_id}/correccion", response_model=IncomeResponse)
 def correct_movement(
     movement_id: UUID, correction: CorrectMovementRequest, user_id: UUID = Depends(require_user_id),
@@ -356,6 +366,7 @@ def correct_movement(
 
 
 
+# Anula un movimiento manual confirmado si la reversión no deja saldo negativo.
 @router.patch("/movimientos/{movement_id}/anular", status_code=204)
 def cancel_movement(movement_id: UUID, user_id: UUID = Depends(require_user_id)):
     identity = {"movement_id": movement_id, "user_id": user_id}
@@ -420,6 +431,7 @@ class TransferConfirmation(BaseModel):
     estado: Literal["PENDING", "CONFIRMED", "CANCELLED"] | None = None
 
 
+# Registra una transferencia entre cuentas propias con control de saldo e idempotencia.
 @router.post("/movimientos/transferencias", status_code=201, response_model=IncomeResponse)
 def create_transfer(transfer: CreateTransferRequest, user_id: UUID = Depends(require_user_id)):
     origen, destino = transfer.from_account_id, transfer.to_account_id
@@ -480,6 +492,7 @@ def create_transfer(transfer: CreateTransferRequest, user_id: UUID = Depends(req
         raise HTTPException(503, "No se pudo confirmar la transferencia.") from error
 
 
+# Consulta si la solicitud de transferencia quedó registrada para el usuario.
 @router.get("/movimientos/transferencias/confirmaciones/{request_id}", response_model=TransferConfirmation)
 def get_transfer_confirmation(request_id: UUID, user_id: UUID = Depends(require_user_id)):
     try:
@@ -495,6 +508,7 @@ def get_transfer_confirmation(request_id: UUID, user_id: UUID = Depends(require_
     return TransferConfirmation(resultado="REGISTRADO", id=fila["id"], estado=fila["status"])
 
 
+# Filtra y pagina transferencias propias con las cuentas de origen y destino.
 @router.get("/movimientos/transferencias", response_model=HistoryResponse)
 def list_transfers(
     user_id: UUID = Depends(require_user_id),

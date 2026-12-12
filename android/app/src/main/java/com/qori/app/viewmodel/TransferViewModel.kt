@@ -40,6 +40,7 @@ internal class TransferViewModel(
     var error by mutableStateOf<String?>(null)
         private set
 
+    // Carga los datos del dominio y publica el resultado o el error de consulta en el estado de pantalla.
     fun cargar(token: String) = operar {
         comprobado = false
         val recuperada = almacen.leer()
@@ -52,6 +53,7 @@ internal class TransferViewModel(
         if (!respuesta.isSuccessful) error = mensaje(respuesta, "No se pudieron consultar las cuentas.")
     }
 
+    // Transferir y actualiza el estado visible con el resultado o el error.
     fun transferir(token: String, origin: String?, target: String?, importe: String, concepto: String) {
         if (ocupado || guardado || !comprobado || pendiente != null) return
         val origen = cuentas.firstOrNull { it.id == origin }
@@ -71,11 +73,13 @@ internal class TransferViewModel(
         operar { enviar(token, solicitud) }
     }
 
+    // Reintenta el envío pendiente y actualiza su resultado sin crear otra solicitud.
     fun reintentar(token: String) {
         val actual = pendiente ?: return
         operar { enviar(token, actual) }
     }
 
+    // Verifica y actualiza el estado visible con el resultado o el error.
     fun verificar(token: String) {
         val actual = pendiente ?: return
         operar {
@@ -92,6 +96,7 @@ internal class TransferViewModel(
         }
     }
 
+    // Persiste y envía la solicitud original, conservándola si el resultado queda incierto.
     private suspend fun CoroutineScope.enviar(token: String, solicitud: TransferRequest) {
         val (persistida, primerIntento) = almacen.preparar(solicitud)
         ensureActive()
@@ -128,6 +133,7 @@ internal class TransferViewModel(
         }
     }
 
+    // Elimina la solicitud pendiente al confirmar el envío o restaura el estado si cambió.
     private suspend fun CoroutineScope.finalizar(solicitud: TransferRequest) {
         val resuelta = almacen.resolver(solicitud.requestId)
         ensureActive()
@@ -142,12 +148,15 @@ internal class TransferViewModel(
         }
     }
 
+    // Devuelve el aviso de sesión expirada para 401 o el mensaje alternativo recibido.
     private fun mensaje(respuesta: Response<*>, defecto: String): String =
         if (respuesta.code() == 401) "Tu sesión expiró. Vuelve a iniciar sesión." else defecto
 
+    // Comprueba que el identificador de la respuesta tenga formato UUID.
     private fun esUuid(valor: String?): Boolean =
         valor != null && runCatching { UUID.fromString(valor).toString().equals(valor, ignoreCase = true) }.getOrDefault(false)
 
+    // Ejecuta una operación asíncrona y actualiza el estado de la transferencia.
     private fun operar(accion: suspend CoroutineScope.() -> Unit) {
         if (ocupado || guardado) return
         ocupado = true

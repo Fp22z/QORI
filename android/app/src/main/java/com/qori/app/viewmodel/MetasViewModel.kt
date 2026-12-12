@@ -35,6 +35,7 @@ internal class MetasViewModel(private val repositorio: MetasRepository) : ViewMo
     private var carga: Job? = null
     private var creacionAnterior: CrearMetaRequest? = null
 
+    // Carga los datos del dominio y publica el resultado o el error de consulta en el estado de pantalla.
     fun cargar(token: String) {
         carga?.cancel()
         errorLista = null
@@ -53,6 +54,7 @@ internal class MetasViewModel(private val repositorio: MetasRepository) : ViewMo
         }
     }
 
+    // Guarda y actualiza el estado visible con el resultado o el error.
     fun guardar(token: String, anterior: MetaResponse?, nombre: String, importe: String, moneda: String) {
         if (guardando || guardado) return
 
@@ -99,14 +101,17 @@ internal class MetasViewModel(private val repositorio: MetasRepository) : ViewMo
         }
     }
 
+    // Limpia error formulario y actualiza el estado visible con el resultado o el error.
     fun limpiarErrorFormulario() {
         errorFormulario = null
     }
 
+    // Consume guardado y actualiza el estado visible con el resultado o el error.
     fun consumirGuardado() {
         guardado = false
     }
 
+    // Valida meta y actualiza el estado visible con el resultado o el error.
     private fun validarMeta(meta: MetaResponse) {
         UUID.fromString(meta.id)
         require(meta.nombre.isNotBlank() && meta.objetivo.signum() > 0)
@@ -115,6 +120,7 @@ internal class MetasViewModel(private val repositorio: MetasRepository) : ViewMo
         require((meta.reservado?.signum() ?: 0) >= 0 && (meta.porcentaje?.signum() ?: 0) >= 0)
     }
 
+    // Construye el mensaje para y actualiza el estado visible con el resultado o el error.
     private fun mensaje(error: Exception, defecto: String): String = when (error) {
         is HttpException -> when (error.code()) {
             404 -> "La meta ya no está disponible para editar."

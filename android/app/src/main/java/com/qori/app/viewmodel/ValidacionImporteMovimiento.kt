@@ -3,8 +3,10 @@ package com.qori.app.viewmodel
 private val formatoImporte = Regex("[0-9]{1,17}([.][0-9]{1,2})?")
 
 // Aceptamos coma o punto como separador decimal.
+// Normaliza el importe de movimiento para aceptar el formato decimal previsto.
 internal fun normalizarImporteMovimiento(texto: String): String = texto.trim().replace(',', '.')
 
+// Devuelve el error de validación que corresponde al importe ingresado.
 internal fun errorImporteMovimiento(importe: String): String? = when {
     importe.isEmpty() -> "Ingresa el importe."
     importe.startsWith('-') -> "El importe debe ser mayor que cero."

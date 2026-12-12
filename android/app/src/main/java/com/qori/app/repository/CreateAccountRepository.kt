@@ -10,6 +10,7 @@ class CreateAccountRepository(
     private val apiService: ApiService = RetrofitClient.apiService
 ) {
 
+    // Crea cuenta desde el repositorio y procesa la respuesta del servicio.
     fun crearCuenta(
         token: String,
         cuenta: CreateAccountRequest

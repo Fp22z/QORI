@@ -17,6 +17,7 @@ HOY = date(2026, 12, 9)
 
 
 class AgendaTest(TestCase):
+    # Verifica que programar cree una recurrencia sin insertar un movimiento inmediato.
     def test_hu32_programa_sin_crear_un_movimiento(self):
         datos = CrearProgramacion(solicitud_id=OCURRENCIA, cuenta_id=CUENTA, categoria_id=CATEGORIA,
                                   tipo="EXPENSE", importe="10.00", fecha=HOY, frecuencia="WEEKLY")
@@ -31,24 +32,28 @@ class AgendaTest(TestCase):
         parametros = conexion.execute.call_args.args[1]
         self.assertEqual((parametros["fecha"], parametros["frecuencia"]), (HOY, "WEEKLY"))
 
+    # Verifica que el cálculo mensual recupere el día inicial tras febrero.
     def test_hu32_fecha_mensual_recupera_el_dia_original(self):
         inicio = date(2027, 1, 31)
         febrero = agenda.siguiente_fecha(inicio, inicio, "MONTHLY", 1)
         self.assertEqual(febrero, date(2027, 2, 28))
         self.assertEqual(agenda.siguiente_fecha(febrero, inicio, "MONTHLY", 1), date(2027, 3, 31))
 
+    # Verifica que la recurrencia anual vuelva a usar el 29 de febrero en año bisiesto.
     def test_hu32_recurrencia_anual_recupera_el_29_de_febrero(self):
         self.assertEqual(
             agenda.siguiente_fecha(date(2027, 2, 28), date(2024, 2, 29), "YEARLY", 1),
             date(2028, 2, 29),
         )
 
+    # Verifica que los importes inválidos o con más de dos decimales no sean aceptados.
     def test_hu32_rechaza_importes_no_positivos_o_con_mas_de_dos_decimales(self):
         for importe in ("0", "-1", "1.001"):
             with self.subTest(importe=importe), self.assertRaises(ValidationError):
                 CrearProgramacion(solicitud_id=OCURRENCIA, cuenta_id=CUENTA, categoria_id=CATEGORIA,
                                   fecha=HOY, tipo="EXPENSE", frecuencia="WEEKLY", importe=importe)
 
+    # Verifica que confirmar una ocurrencia cree un movimiento con la fecha programada.
     def test_hu33_confirmar_crea_un_movimiento_efectivo_con_su_fecha(self):
         movimiento = UUID(int=5)
         conexion = Mock()
@@ -65,6 +70,7 @@ class AgendaTest(TestCase):
         self.assertEqual(conexion.execute.call_args.args[1],
                          {"estado": "CONFIRMED", "movimiento": movimiento, "ocurrencia": OCURRENCIA})
 
+    # Verifica que confirmar otra vez una ocurrencia no cree un segundo gasto.
     def test_hu33_reconfirmar_no_crea_segundo_gasto(self):
         conexion = Mock()
         conexion.execute.return_value = fila({"status": "CONFIRMED"})
@@ -73,6 +79,7 @@ class AgendaTest(TestCase):
         guardar.assert_not_called()
         conexion.execute.assert_called_once()
 
+    # Verifica que descartar una ocurrencia no cree un movimiento y la marque omitida.
     def test_hu33_descartar_no_crea_movimiento(self):
         conexion = Mock()
         conexion.execute.return_value = fila({"status": "PENDING"})
@@ -82,6 +89,7 @@ class AgendaTest(TestCase):
         self.assertEqual(conexion.execute.call_args.args[1],
                          {"estado": "SKIPPED", "movimiento": None, "ocurrencia": OCURRENCIA})
 
+    # Verifica que no se pueda confirmar una ocurrencia antes de su fecha.
     def test_hu33_rechaza_confirmar_antes_de_la_fecha(self):
         conexion = Mock()
         conexion.execute.return_value = fila({"status": "PENDING", "scheduled_for": HOY + timedelta(days=1)})
@@ -89,6 +97,7 @@ class AgendaTest(TestCase):
             agenda.revisar(conexion, USUARIO, OCURRENCIA, True)
         self.assertEqual(error.exception.detail["code"], "OCURRENCIA_AUN_NO_VENCE")
 
+    # Verifica que el calendario devuelva las fechas y estados consultados tras preparar ocurrencias.
     def test_hu34_calendario_conserva_las_fechas_y_estados_de_la_consulta(self):
         manana = HOY + timedelta(days=1)
         registros = [{"fecha": HOY, "estado": "CONFIRMED"}, {"fecha": manana, "estado": "PENDING"}]
@@ -99,6 +108,7 @@ class AgendaTest(TestCase):
         preparar.assert_called_once_with(conexion, USUARIO, manana)
         self.assertEqual(conexion.execute.call_args.args[1], {"usuario": USUARIO, "desde": HOY, "hasta": manana})
 
+    # Verifica que solo se generen ocurrencias hasta el límite y fecha de fin de la programación.
     def test_hu34_genera_solo_las_fechas_dentro_del_periodo_y_del_fin(self):
         fin = HOY + timedelta(days=1)
         conexion = Mock()

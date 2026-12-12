@@ -23,6 +23,7 @@ class BalancesViewModel(
     var error by mutableStateOf("")
         private set
 
+    // Carga saldos y actualiza el estado visible con el resultado o el error.
     fun cargarSaldos(token: String) {
         limpiarConsulta()
 
@@ -48,6 +49,7 @@ class BalancesViewModel(
         }
     }
 
+    // Limpia consulta y actualiza el estado visible con el resultado o el error.
     fun limpiarConsulta() {
         cargaActual?.cancel()
         cargaActual = null

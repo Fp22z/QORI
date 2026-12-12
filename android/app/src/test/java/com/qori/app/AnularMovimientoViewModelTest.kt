@@ -25,6 +25,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 
 class AnularMovimientoViewModelTest {
 
+    // Verifica el comportamiento: anula una sola vez y recarga el historial con sus filtros.
     @Test
     fun anulaUnaSolaVezYRecargaElHistorialConSusFiltros() = runBlocking {
         val caso = Escenario(this)
@@ -52,6 +53,7 @@ class AnularMovimientoViewModelTest {
         assertEquals(3, caso.solicitudes.size)
     }
 
+    // Verifica el comportamiento: conserva el movimiento vigente al rechazar por saldo.
     @Test
     fun conservaElMovimientoVigenteAlRechazarPorSaldo() = runBlocking {
         val caso = Escenario(this)
@@ -67,6 +69,7 @@ class AnularMovimientoViewModelTest {
         assertFalse(caso.modelo.anulando)
     }
 
+    // Verifica el comportamiento: un movimiento no elegible conserva su fila sin envíar cambios.
     @Test
     fun unMovimientoNoElegibleConservaSuFilaSinEnviarCambios() = runBlocking {
         val caso = Escenario(this)
@@ -109,6 +112,7 @@ class AnularMovimientoViewModelTest {
             .addConverterFactory(GsonConverterFactory.create()).build().create(ApiService::class.java)
         val modelo = HistorialViewModel(HistorialRepository(api), alcance)
 
+        // Espera a que termine el trabajo asíncrono y se publique el estado que comprueba la prueba.
         suspend fun esperar() {
             withTimeout(5_000) {
                 while (true) {

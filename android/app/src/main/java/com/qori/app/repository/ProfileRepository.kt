@@ -10,10 +10,12 @@ class ProfileRepository(
     private val apiService: ApiService = RetrofitClient.apiService
 ) {
 
+    // Obtiene perfil desde el repositorio y procesa la respuesta del servicio.
     suspend fun obtenerPerfil(token: String): Response<ProfileResponse> {
         return apiService.getProfile(token)
     }
 
+    // Actualiza perfil desde el repositorio y procesa la respuesta del servicio.
     suspend fun actualizarPerfil(
         token: String,
         datos: UpdateProfileRequest

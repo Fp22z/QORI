@@ -20,6 +20,7 @@ from services.grupos_gastos import listar_gastos, registrar_gasto_grupal
 router = APIRouter(prefix="/grupos")
 
 
+# Ejecuta una operación de grupo en una transacción y convierte sus errores.
 def escribir(operacion, *datos):
     try:
         with engine.begin() as conexion:
@@ -32,6 +33,7 @@ def escribir(operacion, *datos):
 
 
 # "HU 27 aquí empieza"
+# Lista los grupos activos o con invitación del usuario autenticado.
 @router.get("", response_model=list[GrupoResumen])
 def consultar_grupos(usuario: UUID = Depends(require_user_id)):
     try:
@@ -41,11 +43,13 @@ def consultar_grupos(usuario: UUID = Depends(require_user_id)):
         raise HTTPException(503, {"code": "GRUPOS_NO_DISPONIBLE"}) from error
 
 
+# Crea un grupo y registra al usuario autenticado como propietario.
 @router.post("", status_code=201, response_model=IdentificadorGrupo)
 def nuevo_grupo(datos: CrearGrupo, usuario: UUID = Depends(require_user_id)):
     return escribir(crear_grupo, usuario, datos)
 
 
+# Obtiene el detalle del grupo con participantes, gastos, deudas y recepciones.
 @router.get("/{grupo}", response_model=DetalleGrupo)
 def consultar_grupo(grupo: UUID, usuario: UUID = Depends(require_user_id)):
     try:
@@ -67,28 +71,33 @@ def consultar_grupo(grupo: UUID, usuario: UUID = Depends(require_user_id)):
 
 
 # "HU 28 aquí empieza"
+# Invita por correo a una persona al grupo.
 @router.post("/{grupo}/invitaciones", status_code=201, response_model=IdentificadorGrupo)
 def invitar(grupo: UUID, datos: InvitarParticipante, usuario: UUID = Depends(require_user_id)):
     return escribir(invitar_participante, grupo, usuario, datos.correo)
 
 
+# Registra si el usuario autenticado acepta o declina la invitación.
 @router.post("/{grupo}/invitaciones/respuesta", response_model=IdentificadorGrupo)
 def responder(grupo: UUID, datos: ResponderInvitacion, usuario: UUID = Depends(require_user_id)):
     return escribir(responder_invitacion, grupo, usuario, datos.aceptar)
 
 
 # "HU 29 aquí empieza"
+# Registra un gasto del grupo y distribuye sus cuotas entre los participantes.
 @router.post("/{grupo}/gastos", status_code=201, response_model=IdentificadorGrupo)
 def guardar_gasto(grupo: UUID, datos: RegistrarGastoGrupo, usuario: UUID = Depends(require_user_id)):
     return escribir(registrar_gasto_grupal, grupo, usuario, datos)
 
 
 # "HU 31 aquí empieza"
+# Registra el pago del usuario a un acreedor del grupo.
 @router.post("/{grupo}/liquidaciones", status_code=201, response_model=IdentificadorGrupo)
 def guardar_pago(grupo: UUID, datos: RegistrarLiquidacion, usuario: UUID = Depends(require_user_id)):
     return escribir(registrar_liquidacion, grupo, usuario, datos)
 
 
+# Registra en una cuenta propia la recepción de una liquidación del grupo.
 @router.post("/{grupo}/liquidaciones/{liquidacion}/recepcion", response_model=IdentificadorGrupo)
 def confirmar_recepcion(grupo: UUID, liquidacion: UUID, datos: RecibirLiquidacion,
                         usuario: UUID = Depends(require_user_id)):

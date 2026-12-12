@@ -35,6 +35,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 // "HU 34 aquí empieza"
+// Compone la pantalla de agenda con el estado disponible y conecta las acciones del usuario.
 @Composable
 internal fun AgendaScreen(token: String, modelo: AgendaViewModel, volver: () -> Unit) {
     var crear by remember { mutableStateOf(false) }
@@ -119,6 +120,7 @@ internal fun AgendaScreen(token: String, modelo: AgendaViewModel, volver: () -> 
 }
 
 // "HU 33 aquí empieza"
+// Obtiene los detalles de agenda dialog y presenta la información en el componente de interfaz.
 @Composable
 private fun DetalleAgendaDialog(
     registro: RegistroAgenda, fecha: String, ocupado: Boolean, error: Int?,
@@ -162,6 +164,7 @@ private fun DetalleAgendaDialog(
     )
 }
 
+// Convierte el estado de la agenda en el texto que se presenta al usuario.
 private fun estadoAgenda(estado: String) = when (estado) {
     "CONFIRMED" -> R.string.agenda_confirmado
     "SKIPPED" -> R.string.agenda_descartado

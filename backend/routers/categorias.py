@@ -18,6 +18,7 @@ class CategoryResponse(BaseModel):
     name: str
 
 
+# Lista categorías activas disponibles para el tipo de movimiento indicado.
 @router.get("/categorias", response_model=list[CategoryResponse])
 def list_categories(tipo: Literal["INCOME", "EXPENSE"], user_id: UUID = Depends(require_user_id)):
     try:
@@ -49,6 +50,7 @@ class ManagedCategoryResponse(CategoryResponse):
     status: Literal["ACTIVE", "ARCHIVED"]
 
 
+# Lista categorías propias y categorías activas del sistema para administrarlas.
 @router.get("/categorias/administracion", response_model=list[ManagedCategoryResponse])
 def list_managed_categories(
     tipo: Literal["INCOME", "EXPENSE"],
@@ -68,6 +70,7 @@ def list_managed_categories(
         raise HTTPException(503, "No se pudieron consultar las categorías.") from error
 
 
+# Rechaza nombres que coincidan con una categoría activa del sistema del mismo tipo.
 def check_system_category_name(connection, name: str, category_type: str):
     exists = connection.execute(text("""
         SELECT EXISTS (
@@ -80,6 +83,7 @@ def check_system_category_name(connection, name: str, category_type: str):
         raise HTTPException(409, DUPLICATE_CATEGORY_NAME)
 
 
+# Convierte errores de escritura de categorías en respuestas HTTP adecuadas.
 def category_write_error(error: SQLAlchemyError) -> HTTPException:
     if isinstance(error, IntegrityError):
         if getattr(getattr(error.orig, "diag", None), "constraint_name", None) == "categories_user_name":
@@ -87,6 +91,7 @@ def category_write_error(error: SQLAlchemyError) -> HTTPException:
     return HTTPException(503, "No se pudo guardar la categoría. Intenta nuevamente.")
 
 
+# Crea una categoría propia después de validar conflictos con las del sistema.
 @router.post("/categorias", status_code=201, response_model=ManagedCategoryResponse)
 def create_category(category: CreateCategoryRequest, user_id: UUID = Depends(require_user_id)):
     try:
@@ -105,6 +110,7 @@ def create_category(category: CreateCategoryRequest, user_id: UUID = Depends(req
     return ManagedCategoryResponse(**row)
 
 
+# Renombra una categoría activa del usuario sin alterar su identidad histórica.
 @router.patch("/categorias/{category_id}", response_model=ManagedCategoryResponse)
 def rename_category(
     category_id: UUID,
@@ -142,6 +148,7 @@ def rename_category(
     return ManagedCategoryResponse(**row)
 
 
+# Archiva una categoría propia si no tiene movimientos pendientes.
 @router.patch("/categorias/{category_id}/desactivar", status_code=204)
 def archive_category(category_id: UUID, user_id: UUID = Depends(require_user_id)):
     params = {"category_id": category_id, "user_id": user_id}

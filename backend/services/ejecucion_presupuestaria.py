@@ -30,6 +30,7 @@ EJECUCION_SQL = text(f"""
 
 
 # "HU 23 aquí empieza"
+# Consulta el importe ejecutado de un presupuesto y resume sus métricas.
 def consultar_ejecucion(connection, user_id, budget_id):
     fila = connection.execute(EJECUCION_SQL, {
         "user_id": user_id, "budget_id": budget_id,
@@ -40,6 +41,7 @@ def consultar_ejecucion(connection, user_id, budget_id):
     return resumir_ejecucion(fila)
 
 
+# Calcula el saldo restante y porcentaje ejecutado a partir del límite y gasto.
 def resumir_ejecucion(fila):
     limite = Decimal(fila["limite"])
     ejecutado = Decimal(fila["ejecutado"])

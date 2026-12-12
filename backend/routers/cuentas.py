@@ -27,6 +27,7 @@ class CreateAccountRequest(BaseModel):
 
     opening_on: date | None = None
 
+    # Recorta espacios del nombre antes de validar la cuenta.
     @field_validator("name", mode="before")
     @classmethod
     def trim_name(cls, value):
@@ -37,6 +38,7 @@ class CreateAccountResponse(BaseModel):
     id: UUID
 
 
+# Inserta la cuenta del usuario y devuelve su identificador.
 def insert_account(account: CreateAccountRequest, user_id: UUID) -> UUID:
     values = account.model_dump()
     values["user_id"] = user_id
@@ -64,6 +66,7 @@ def insert_account(account: CreateAccountRequest, user_id: UUID) -> UUID:
     return account_id
 
 
+# Valida la sesión y crea una cuenta sin bloquear el servidor asíncrono.
 @router.post("/cuentas", status_code=201, response_model=CreateAccountResponse)
 async def create_account(
     account: CreateAccountRequest,
@@ -86,6 +89,7 @@ class AccountResponse(BaseModel):
     reserved_balance: Decimal
 
 
+# Lista las cuentas activas del usuario junto con sus saldos disponibles y reservados.
 @router.get("/cuentas", response_model=list[AccountResponse])
 def list_accounts(user_id: UUID = Depends(require_user_id)):
     try:
@@ -118,6 +122,7 @@ class AccountEditResponse(BaseModel):
     opening_on: date
 
 
+# Obtiene los datos editables de una cuenta activa propia.
 @router.get("/cuentas/{account_id}", response_model=AccountEditResponse)
 def get_account_for_edit(account_id: UUID, user_id: UUID = Depends(require_user_id)):
     try:
@@ -135,6 +140,7 @@ def get_account_for_edit(account_id: UUID, user_id: UUID = Depends(require_user_
     return AccountEditResponse(**row)
 
 
+# Actualiza el nombre y tipo de una cuenta activa propia.
 @router.patch("/cuentas/{account_id}", response_model=AccountEditResponse)
 def update_account(
     account_id: UUID,
@@ -163,6 +169,7 @@ def update_account(
     return AccountEditResponse(**row)
 
 
+# Archiva una cuenta propia solo si no tiene pendientes, reservas ni saldo registrado.
 @router.patch("/cuentas/{account_id}/desactivar", status_code=204)
 def archive_account(account_id: UUID, user_id: UUID = Depends(require_user_id)):
     params = {"account_id": account_id, "user_id": user_id}

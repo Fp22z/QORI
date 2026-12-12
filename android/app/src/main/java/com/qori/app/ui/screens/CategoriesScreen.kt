@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import com.qori.app.data.model.ManagedCategory
 import com.qori.app.viewmodel.CategoriesViewModel
 
+// Compone la pantalla de categorías con el estado disponible y conecta las acciones del usuario.
 @Composable
 fun CategoriesScreen(
     token: String,
@@ -70,6 +71,7 @@ fun CategoriesScreen(
         if (!formularioAbierto && (aviso != null || errorOperacion != null)) lista.scrollToItem(0)
     }
 
+    // Abre el formulario de categoría con los datos existentes o en modo de creación.
     fun abrirFormulario(categoria: ManagedCategory?) {
         categoriesViewModel.limpiarMensajes()
         categoriaEditada = categoria

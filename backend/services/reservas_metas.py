@@ -9,6 +9,7 @@ from services.saldos import AVAILABLE_BALANCE_SQL
 
 
 # "HU 25 aquí empieza"
+# Reserva saldo disponible en una meta activa con control de moneda e idempotencia.
 def reservar_para_meta(conexion, user_id, meta_id, datos):
     huella = sha256(f"{meta_id}|{datos.amount:.2f}".encode()).hexdigest()
     params = {
@@ -66,5 +67,6 @@ def reservar_para_meta(conexion, user_id, meta_id, datos):
     """), {**params, "hoy": hoy}).mappings().one()
 
 
+# Lanza un rechazo de reserva con estado HTTP y código de error.
 def rechazar_reserva(estado: int, codigo: str):
     raise MovimientoRechazado(estado, {"code": codigo})

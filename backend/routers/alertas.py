@@ -26,6 +26,7 @@ class Aviso(BaseModel):
 
 
 # "HU 35 aquí empieza"
+# Crea avisos de presupuesto alcanzado que falten y lista los del usuario.
 @router.get("", response_model=list[Aviso])
 def listar_alertas(usuario: UUID = Depends(require_user_id)):
     try:
@@ -68,6 +69,7 @@ def listar_alertas(usuario: UUID = Depends(require_user_id)):
         raise HTTPException(503, {"code": "ALERTAS_NO_DISPONIBLES"}) from error
 
 
+# Marca como leída una alerta del usuario sin sobrescribir su primera fecha de lectura.
 @router.patch("/{aviso}/lectura", status_code=204)
 def leer_alerta(aviso: UUID, usuario: UUID = Depends(require_user_id)):
     try:

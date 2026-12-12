@@ -20,6 +20,7 @@ import java.time.YearMonth
 import java.time.format.TextStyle
 import java.util.Locale
 
+// Calendario agenda y presenta la información en el componente de interfaz.
 @Composable
 internal fun CalendarioAgenda(
     mes: YearMonth, diasConMovimientos: Set<Int>, seleccionado: Int?, idioma: Locale, elegir: (Int) -> Unit

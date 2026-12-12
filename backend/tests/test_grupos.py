@@ -18,6 +18,7 @@ CUENTA, CATEGORIA, SOLICITUD, PAGO = (UUID(int=i) for i in range(5, 9))
 
 
 class GruposTest(TestCase):
+    # Verifica que crear grupo agregue al propietario y que un reintento sea idempotente.
     def test_hu27_crea_al_responsable_como_miembro_y_respeta_el_reintento(self):
         datos = CrearGrupo(nombre="Viaje", solicitud_id=GRUPO)
         conexion = Mock()
@@ -32,6 +33,7 @@ class GruposTest(TestCase):
         self.assertEqual(membresia.args[1]["usuario"], USUARIO)
         auditar.assert_called_once()
 
+    # Verifica que solo el propietario pueda invitar participantes.
     def test_hu28_solo_el_propietario_puede_invitar(self):
         conexion = Mock()
         conexion.execute.return_value = fila({"rol": "MEMBER", "estado": "ACTIVE"})
@@ -40,6 +42,7 @@ class GruposTest(TestCase):
         self.assertEqual(error.exception.status_code, 403)
         conexion.execute.assert_called_once()
 
+    # Verifica que no se pueda volver a invitar a un participante ya invitado.
     def test_hu28_rechaza_al_participante_ya_invitado(self):
         conexion = Mock()
         conexion.execute.side_effect = [
@@ -49,27 +52,32 @@ class GruposTest(TestCase):
             grupos.invitar_participante(conexion, GRUPO, USUARIO, "ana@example.invalid")
         self.assertEqual(error.exception.detail["code"], "PARTICIPANTE_REPETIDO")
 
+    # Construye datos base para un gasto grupal y permite sobreescribir campos.
     def datos_gasto(self, **cambios):
         base = {"cuenta_id": CUENTA, "categoria_id": CATEGORIA, "solicitud_id": SOLICITUD,
                 "descripcion": "Almuerzo", "importe": "100.00", "modo": "EQUAL",
                 "cuotas": [{"participante_id": UUID(int=i)} for i in (3, 1, 2)]}
         return {**base, **cambios}
 
+    # Verifica que el reparto igualitario distribuya los centavos sin alterar el total.
     def test_hu29_reparte_cien_exactos_sin_perder_un_centimo(self):
         cuotas = calcular_cuotas(RegistrarGastoGrupo(**self.datos_gasto()))
         self.assertEqual([importe for _, importe in cuotas], list(map(Decimal, ["33.34", "33.33", "33.33"])))
         self.assertEqual(sum(importe for _, importe in cuotas), Decimal("100.00"))
 
+    # Verifica que el modelo rechace cuotas repetidas del mismo participante.
     def test_hu29_rechaza_participantes_duplicados(self):
         with self.assertRaises(ValidationError):
             RegistrarGastoGrupo(**self.datos_gasto(cuotas=[{"participante_id": DEUDOR}] * 2))
 
+    # Verifica que las cuotas manuales sumen exactamente el importe del gasto.
     def test_hu29_rechaza_el_reparto_manual_incompleto(self):
         with self.assertRaises(ValidationError):
             RegistrarGastoGrupo(**self.datos_gasto(
                 modo="MANUAL", cuotas=[{"participante_id": DEUDOR, "importe": "99.99"}],
             ))
 
+    # Verifica que las deudas se agreguen por deudor, acreedor y moneda.
     def test_hu30_calcula_lo_que_debe_y_lo_que_le_deben_por_moneda(self):
         with sqlite3.connect(":memory:") as base:
             self.addCleanup(base.close)
@@ -101,10 +109,12 @@ class GruposTest(TestCase):
             {"deudor_id": "ana", "acreedor_id": "bruno", "moneda": "USD", "importe": 8},
         ])
 
+    # Construye los datos de una liquidación con moneda e importe fijos.
     def datos_liquidacion(self):
         return RegistrarLiquidacion(acreedor_id=ACREEDOR, cuenta_id=CUENTA, categoria_id=CATEGORIA,
                                     moneda="USD", importe="12.50", solicitud_id=SOLICITUD)
 
+    # Verifica que un pago parcial se aplique primero a las cuotas más antiguas.
     def test_hu31_distribuye_un_abono_parcial_empezando_por_la_cuota_mas_antigua(self):
         conexion = Mock()
         antigua, reciente = UUID(int=9), UUID(int=10)
@@ -122,6 +132,7 @@ class GruposTest(TestCase):
         self.assertEqual([(p["cuota"], p["importe"]) for p in aplicaciones],
                          [(antigua, Decimal("10.00")), (reciente, Decimal("2.50"))])
 
+    # Verifica que repetir un pago o una recepción no inserte otro movimiento.
     def test_hu31_repetir_el_pago_o_la_recepcion_no_inserta_otra_vez(self):
         conexion = Mock()
         registrado = UUID(int=11)

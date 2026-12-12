@@ -8,6 +8,7 @@ import retrofit2.Response
 import java.io.IOException
 import java.util.UUID
 
+// Construye el mensaje visible a partir del resultado de verificación.
 internal fun mensajeDeVerificacion(
     respuesta: Response<ConfirmacionResponse>,
     tipoEsperado: String
@@ -45,6 +46,7 @@ internal fun mensajeDeVerificacion(
 
 internal data class ResultadoVerificacion(val confirmada: Boolean, val mensaje: String = "")
 
+// Comprueba el estado de una operación pendiente sin reenviar la solicitud.
 internal suspend fun verificarPendiente(
     requestId: String,
     tipoEsperado: String,
@@ -73,6 +75,7 @@ internal suspend fun verificarPendiente(
     return resultado.takeIf { sigueVigente(requestId) }
 }
 
+// Resuelve la confirmación pendiente y actualiza el estado persistido.
 private suspend fun resolverConfirmacion(
     requestId: String,
     resolver: suspend (String) -> Boolean

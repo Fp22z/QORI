@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.qori.app.viewmodel.RegistroViewModel
 
+// Compone la pantalla de registro con el estado disponible y conecta las acciones del usuario.
 @Composable
 fun RegistroScreen(
     onIniciarSesion: () -> Unit

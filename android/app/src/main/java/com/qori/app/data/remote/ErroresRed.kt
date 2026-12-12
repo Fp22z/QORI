@@ -1,6 +1,7 @@
 package com.qori.app.data.remote
 
 // El motivo del servidor nos permite mostrar un aviso en el idioma de la app.
+// Extrae del rechazo del servidor un mensaje comprensible para la transferencia.
 internal fun mensajeRechazoTransferencia(motivo: String?, mensajeAnterior: String?): String? {
     val motivoEfectivo = motivo ?: when (mensajeAnterior) {
         "El origen y el destino deben ser cuentas diferentes." -> "CUENTAS_IGUALES"
@@ -23,6 +24,7 @@ internal fun mensajeRechazoTransferencia(motivo: String?, mensajeAnterior: Strin
 
 internal const val MENSAJE_SIN_CONEXION = "No hay conexión con el servidor. Intenta nuevamente."
 
+// Convierte códigos HTTP y errores de conectividad en mensajes de interfaz.
 internal fun mensajeErrorRed(codigo: Int, mensaje: String): String = when (codigo) {
     401 -> "Tu sesión expiró. Vuelve a iniciar sesión."
     429 -> "Demasiados intentos. Espera un momento y vuelve a intentarlo."

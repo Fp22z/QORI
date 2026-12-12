@@ -40,6 +40,7 @@ class CategoriesViewModel(
     var cerrarFormulario by mutableStateOf(false)
         private set
 
+    // Cambia tipo y actualiza el estado visible con el resultado o el error.
     fun cambiarTipo(token: String, nuevoTipo: String) {
         if (ocupado || nuevoTipo == type || nuevoTipo !in listOf("INCOME", "EXPENSE")) return
         type = nuevoTipo
@@ -47,16 +48,19 @@ class CategoriesViewModel(
         cargarCategorias(token)
     }
 
+    // Limpia mensajes y actualiza el estado visible con el resultado o el error.
     fun limpiarMensajes() {
         if (ocupado) return
         aviso = null
         errorOperacion = null
     }
 
+    // Consume guardado y actualiza el estado visible con el resultado o el error.
     fun consumirGuardado() {
         cerrarFormulario = false
     }
 
+    // Carga categorías y actualiza el estado visible con el resultado o el error.
     fun cargarCategorias(token: String) {
         if (ocupado) return
         cargaActual?.cancel()
@@ -85,6 +89,7 @@ class CategoriesViewModel(
         }
     }
 
+    // Guarda y actualiza el estado visible con el resultado o el error.
     fun guardar(token: String, nombre: String, id: String?) {
         if (ocupado || categories == null || (id != null && !puedeModificar(id))) return
         val limpio = nombre.trim()
@@ -102,6 +107,7 @@ class CategoriesViewModel(
         }
     }
 
+    // Desactiva y actualiza el estado visible con el resultado o el error.
     fun desactivar(token: String, id: String) {
         if (ocupado || !puedeModificar(id)) return
         ejecutarCambio(token, "Categoría desactivada.", categoriaParaDesactivar = id) {
@@ -109,9 +115,11 @@ class CategoriesViewModel(
         }
     }
 
+    // Indica si puede modificar y actualiza el estado visible con el resultado o el error.
     private fun puedeModificar(id: String): Boolean =
         categories?.any { it.id == id && it.esEditable } == true
 
+    // Ejecuta cambio y actualiza el estado visible con el resultado o el error.
     private fun ejecutarCambio(
         token: String,
         mensaje: String,

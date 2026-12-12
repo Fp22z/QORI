@@ -9,6 +9,7 @@ from soporte_unitario import escalar, fila
 
 
 class IngresosTest(TestCase):
+    # Verifica que el ingreso conserve su importe y que un reintento reutilice el mismo registro.
     def test_hu08_conserva_el_importe_y_reintenta_sin_insertar_otro_ingreso(self):
         motor = MagicMock()
         conexion = motor.begin.return_value.__enter__.return_value

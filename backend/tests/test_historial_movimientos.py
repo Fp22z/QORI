@@ -13,6 +13,7 @@ from test_movimientos import movimientos
 
 
 class HistorialMovimientosTest(unittest.TestCase):
+    # Prepara un cliente autenticado y respuestas SQL simuladas para el historial.
     def setUp(self):
         self.usuario = UUID(int=1)
         self.otro = UUID(int=2)
@@ -37,10 +38,12 @@ class HistorialMovimientosTest(unittest.TestCase):
         parche.start()
         self.addCleanup(parche.stop)
 
+    # Genera un UUID determinista para poblar y comparar los fixtures.
     @staticmethod
     def id(numero):
         return str(UUID(int=numero))
 
+    # Ejecuta la consulta del historial contra una base SQLite temporal de solo lectura.
     def ejecutar_sql(self, sentencia, parametros):
         sql = str(sentencia).replace("qori.", "")
         self.assertTrue(sql.lstrip().startswith("SELECT"))
@@ -79,12 +82,14 @@ class HistorialMovimientosTest(unittest.TestCase):
             )]
         return Resultado(filas)
 
+    # Consulta el historial y verifica que la respuesta sea correcta y de solo lectura.
     def consultar(self, **params):
         respuesta = self.cliente.get("/movimientos", params=params)
         self.assertEqual(respuesta.status_code, 200, respuesta.text)
         self.motor.begin.assert_not_called()
         return respuesta.json()
 
+    # Verifica que el filtro por tipo incluya anulados y marque las acciones disponibles.
     def test_filtra_por_tipo(self):
         items = self.consultar(tipo="EXPENSE")["items"]
         self.assertEqual([fila["id"] for fila in items], [self.id(36), self.id(32), self.id(37)])
@@ -95,6 +100,7 @@ class HistorialMovimientosTest(unittest.TestCase):
         self.assertEqual(items[1]["category"], "Alimentación")
         self.assertTrue(items[1]["can_manage"])
 
+    # Verifica el filtro por cuenta e incluye cuentas archivadas como opciones.
     def test_filtra_por_cuenta_y_devuelve_opciones_incluida_archivada(self):
         data = self.consultar(cuenta_id=str(self.archivada), incluir_cuentas=True)
         self.assertEqual([fila["id"] for fila in data["items"]], [self.id(33)])
@@ -103,12 +109,14 @@ class HistorialMovimientosTest(unittest.TestCase):
             str(self.cuenta), str(self.archivada)
         })
 
+    # Verifica filtros inclusivos de fecha y su combinación con otros filtros.
     def test_filtra_por_fechas_inclusivas_y_combina_filtros(self):
         data = self.consultar(desde="2026-01-03", hasta="2026-01-03", tipo="INCOME", cuenta_id=str(self.cuenta))
         self.assertEqual([fila["id"] for fila in data["items"]], [self.id(31)])
         self.assertEqual(data["items"][0]["occurred_on"], "2026-01-03")
         self.assertEqual(len(self.consultar(hasta="2026-01-01")["items"]), 2)
 
+    # Verifica el aislamiento por titular y la inclusión de anulados, pero no pendientes.
     def test_aisla_titular_e_incluye_anulados_sin_mostrar_pendientes(self):
         filas = self.consultar()["items"]
         self.assertEqual({fila["id"] for fila in filas}, {self.id(i) for i in (31, 32, 33, 36, 37)})
@@ -116,12 +124,14 @@ class HistorialMovimientosTest(unittest.TestCase):
         self.app.dependency_overrides[movimientos.require_user_id] = lambda: self.otro
         self.assertEqual([fila["id"] for fila in self.consultar()["items"]], [self.id(35)])
 
+    # Verifica las respuestas para historiales vacíos y cuentas ajenas.
     def test_historial_vacio_y_cuenta_ajena(self):
         self.assertEqual(self.consultar(cuenta_id=str(self.cuenta_ajena)), {
             "items": [], "next_cursor": None, "accounts": None
         })
         self.assertEqual(self.consultar(desde="2026-02-01")["items"], [])
 
+    # Verifica el orden estable y la paginación cuando las fechas coinciden.
     def test_orden_estable_y_paginacion_en_empates(self):
         resultado = []
         filtros = {"limite": 1}
@@ -134,6 +144,7 @@ class HistorialMovimientosTest(unittest.TestCase):
         self.assertIsNone(cursor)
         self.assertEqual(resultado, [self.id(i) for i in (36, 32, 31, 37, 33)])
 
+    # Verifica que parámetros inválidos fallen y que errores SQL devuelvan 503.
     def test_entradas_invalidas_y_error_de_base_de_datos(self):
         for params in (
             {"tipo": "TRANSFER"}, {"cuenta_id": "invalido"}, {"desde": "2026-02-31"},
@@ -146,7 +157,9 @@ class HistorialMovimientosTest(unittest.TestCase):
         self.conexion.execute.side_effect = SQLAlchemyError()
         self.assertEqual(self.cliente.get("/movimientos").status_code, 503)
 
+    # Verifica que una sesión no autenticada sea rechazada antes de consultar SQL.
     def test_rechaza_una_sesion_no_autenticada_antes_de_consultar(self):
+        # Simula la dependencia de autenticación rechazando todas las solicitudes.
         def denegar():
             raise HTTPException(401, "Sesión inválida")
 
@@ -156,8 +169,10 @@ class HistorialMovimientosTest(unittest.TestCase):
 
 
 class Resultado(list):
+    # Devuelve el objeto como resultado mappings de SQLAlchemy.
     def mappings(self):
         return self
 
+    # Devuelve todas las filas guardadas en el resultado.
     def all(self):
         return self

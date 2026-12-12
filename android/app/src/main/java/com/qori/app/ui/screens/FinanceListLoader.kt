@@ -3,6 +3,7 @@ package com.qori.app.ui.screens
 import retrofit2.Response
 import java.io.IOException
 
+// Devuelve la lista recibida o informa el error HTTP o de conexión mediante onError.
 internal suspend fun <T> loadFinanceList(
     request: suspend () -> Response<List<T>>,
     onError: (String) -> Unit

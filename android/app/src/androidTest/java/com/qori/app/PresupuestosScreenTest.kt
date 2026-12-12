@@ -54,6 +54,7 @@ class PresupuestosScreenTest {
     private val posts = AtomicInteger()
     private val patches = AtomicInteger()
 
+    // Verifica el comportamiento: selecciona cuenta y cambia mes en el resumen antes de guardar.
     @Test
     fun seleccionaCuentaYCambiaMesEnElResumenAntesDeGuardar() {
         val mes = YearMonth.now(ZoneId.of("America/Lima"))
@@ -82,6 +83,7 @@ class PresupuestosScreenTest {
         assertEquals(1, posts.get())
     }
 
+    // Verifica el comportamiento: cancelar y atrás vuelven sin envíar presupuesto.
     @Test
     fun cancelarYAtrasVuelvenSinEnviarPresupuesto() {
         mostrar()
@@ -91,6 +93,7 @@ class PresupuestosScreenTest {
         assertEquals(0, posts.get())
     }
 
+    // Verifica el comportamiento: editar muestra datos fijos y cancelar o atrás no guardan.
     @Test
     fun editarMuestraDatosFijosYCancelarOAtrasNoGuardan() {
         mostrar(presupuesto = PresupuestoResponse(
@@ -112,6 +115,7 @@ class PresupuestosScreenTest {
         assertEquals(0, patches.get())
     }
 
+    // Verifica el comportamiento: pide confirmación y actualiza el listado al desactivar.
     @Test
     fun pideConfirmacionYActualizaElListadoAlDesactivar() {
         mostrar(listado = true)
@@ -134,6 +138,7 @@ class PresupuestosScreenTest {
         assertEquals(1, patches.get())
     }
 
+    // Verifica el comportamiento: cancelar restauracion y confirmar mueve la tarjeta de archivados a activos.
     @Test
     fun cancelarRestauracionYConfirmarMueveLaTarjetaDeArchivadosAActivos() {
         mostrar(listado = true, inicialmenteArchivado = true)
@@ -155,16 +160,19 @@ class PresupuestosScreenTest {
         assertEquals(1, patches.get())
     }
 
+    // Espera a que el texto indicado aparezca en la interfaz.
     private fun esperarTexto(texto: String) {
         compose.waitUntil(5_000) { compose.onAllNodes(hasText(texto)).fetchSemanticsNodes().isNotEmpty() }
     }
 
+    // Espera a que el control indicado quede habilitado.
     private fun esperarHabilitado(texto: String) {
         compose.waitUntil(5_000) {
             compose.onAllNodes(hasText(texto) and isEnabled()).fetchSemanticsNodes().isNotEmpty()
         }
     }
 
+    // Muestra el flujo de presupuestos con la respuesta HTTP simulada para la prueba.
     private fun mostrar(
         presupuesto: PresupuestoResponse? = null,
         listado: Boolean = false,
@@ -223,6 +231,7 @@ class PresupuestosScreenTest {
         }
     }
 
+    // Construye la respuesta HTTP de creación correspondiente a la solicitud simulada.
     private fun respuestaCreacion(solicitud: okhttp3.Request): Pair<Int, String> {
         check(solicitud.method() == "POST")
         posts.incrementAndGet()

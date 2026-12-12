@@ -47,6 +47,7 @@ class ProfileViewModel(
     var perfilGuardado by mutableStateOf<ProfileResponse?>(null)
         private set
 
+    // Carga perfil y actualiza el estado visible con el resultado o el error.
     fun cargarPerfil(token: String) {
         if (cargado || solicitudActual?.isActive == true) return
 
@@ -73,21 +74,25 @@ class ProfileViewModel(
         }
     }
 
+    // Cambia nombre y actualiza el estado visible con el resultado o el error.
     fun cambiarNombre(nuevoNombre: String) {
         nombre = nuevoNombre
         exito = ""
     }
 
+    // Cambia idioma y actualiza el estado visible con el resultado o el error.
     fun cambiarIdioma(nuevoIdioma: String) {
         idioma = nuevoIdioma
         exito = ""
     }
 
+    // Cambia moneda y actualiza el estado visible con el resultado o el error.
     fun cambiarMoneda(nuevaMoneda: String) {
         moneda = nuevaMoneda
         exito = ""
     }
 
+    // Guarda perfil y actualiza el estado visible con el resultado o el error.
     fun guardarPerfil(token: String) {
         if (!cargado || guardando || perfilGuardado != null) return
 
@@ -127,10 +132,12 @@ class ProfileViewModel(
         }
     }
 
+    // Consume perfil guardado y actualiza el estado visible con el resultado o el error.
     fun consumirPerfilGuardado() {
         perfilGuardado = null
     }
 
+    // Reiniciar y actualiza el estado visible con el resultado o el error.
     fun reiniciar() {
         solicitudActual?.cancel()
         solicitudActual = null

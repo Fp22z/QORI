@@ -12,6 +12,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 
+// Compone la pantalla de acceso con el estado disponible y conecta las acciones del usuario.
 @Composable
 fun LoginScreen(
     onIniciarSesion: (String, String) -> Unit,

@@ -7,6 +7,7 @@ from test_corregir_movimientos import MovimientosConDatos, Resultado, movimiento
 
 
 class TransferenciasTest(MovimientosConDatos):
+    # Prepara cuentas de destino y casos de monedas y titulares distintos.
     def setUp(self):
         super().setUp()
         self.fallar_insercion = False
@@ -28,6 +29,7 @@ class TransferenciasTest(MovimientosConDatos):
         ])
         self.sql.commit()
 
+    # Ejecuta SQL de transferencias y registra sus bloqueos para las pruebas.
     def execute(self, sentencia, params=None):
         sql = str(sentencia)
         if "pg_advisory_xact_lock" in sql:
@@ -39,28 +41,34 @@ class TransferenciasTest(MovimientosConDatos):
             raise SQLAlchemyError("Fallo inmediatamente después de insertar")
         return datos
 
+    # Construye los datos de una transferencia con valores predeterminados.
     def datos_transferencia(self, **cambios):
         return {
             "from_account_id": uid(1), "to_account_id": uid(7), "amount": "25.00",
             "description": "Ahorros", "request_id": uid(300), **cambios,
         }
 
+    # Envía la solicitud de transferencia con los cambios indicados.
     def transferir(self, **cambios):
         return self.cliente.post("/movimientos/transferencias", json=self.datos_transferencia(**cambios))
 
+    # Calcula el saldo disponible de la cuenta de destino.
     def saldo_destino(self):
         return self.execute(movimientos.AVAILABLE_BALANCE_SQL, {
             "user_id": uid(100), "account_id": uid(7),
         }).scalar_one()
 
+    # Registra una transferencia y devuelve el identificador de su movimiento.
     def registrar_transferencia(self):
         respuesta = self.transferir()
         self.assertEqual(respuesta.status_code, 201, respuesta.text)
         return respuesta.json()["id"]
 
+    # Cuenta los registros de transferencia almacenados en SQLite.
     def filas(self):
         return self.sql.execute("SELECT count(*) FROM internal_transfers").fetchone()[0]
 
+    # Verifica que la transferencia actualice ambos saldos y aparezca en el historial.
     def test_transferencia_actualiza_los_dos_saldos_y_aparece_como_transferencia(self):
         self.assertEqual((self.saldo(), self.saldo_destino()), (35, 5))
         transfer_id = self.registrar_transferencia()
@@ -78,12 +86,14 @@ class TransferenciasTest(MovimientosConDatos):
             self.assertFalse(item["can_manage"])
         self.assertEqual(len(self.cliente.get("/movimientos").json()["items"]), 2)
 
+    # Verifica que las reservas se descuenten del saldo al validar una transferencia.
     def test_saldo_insuficiente_incluye_reservas(self):
         self.assertEqual(self.transferir(amount="36").status_code, 422)
         self.assertEqual((self.filas(), self.saldo(), self.saldo_destino()), (0, 35, 5))
         self.assertEqual(self.transferir(amount="35").status_code, 201)
         self.assertEqual(self.saldo(), 0)
 
+    # Verifica que se rechacen cuentas inválidas, ajenas o de distinta moneda.
     def test_no_acepta_cuentas_ajenas_archivadas_inexistentes_iguales_o_moneda_distinta(self):
         for cuenta, estado in ((1, 422), (8, 422), (9, 404), (10, 404), (999, 404)):
             with self.subTest(cuenta=cuenta):
@@ -93,6 +103,7 @@ class TransferenciasTest(MovimientosConDatos):
         self.assertEqual(self.transferir(amount="0").status_code, 422)
         self.assertEqual(self.filas(), 0)
 
+    # Verifica que repetir los mismos datos no debite otra vez y los cambios de datos fallen.
     def test_repite_mismo_id_sin_debitar_y_rechaza_datos_diferentes(self):
         transfer_id = self.registrar_transferencia()
         repetida = self.transferir(amount="25", description="  Ahorros  ")
@@ -101,6 +112,7 @@ class TransferenciasTest(MovimientosConDatos):
         self.assertEqual(self.transferir(description="Otro concepto").status_code, 409)
         self.assertEqual((self.filas(), self.saldo(), self.saldo_destino()), (1, 10, 30))
 
+    # Verifica la confirmación indeterminada, el estado registrado y el aislamiento por titular.
     def test_consulta_confirmacion_incierta_y_aisla_titulares(self):
         ruta = f"/movimientos/transferencias/confirmaciones/{uid(300)}"
         self.assertEqual(self.cliente.get(ruta).json()["resultado"], "INDETERMINADO")
@@ -112,12 +124,15 @@ class TransferenciasTest(MovimientosConDatos):
         self.assertEqual(self.cliente.get(ruta).json(), {"resultado":"INDETERMINADO","id":None,"estado":None})
         self.assertEqual(self.cliente.get("/movimientos/transferencias").json()["items"], [])
 
+    # Verifica que un fallo posterior a insertar revierta el registro y sus efectos.
     def test_falla_despues_del_insert_y_la_transaccion_revierte_ambos_efectos(self):
         self.fallar_insercion = True
         self.assertEqual(self.transferir().status_code, 503)
         self.assertEqual((self.filas(), self.saldo(), self.saldo_destino()), (0, 35, 5))
 
+    # Verifica que transferencias concurrentes no consuman el mismo saldo dos veces.
     def test_concurrencia_simulada_no_permite_consumir_el_saldo_dos_veces(self):
+        # Envía una transferencia con un identificador de solicitud propio.
         def enviar(n):
             return self.transferir(request_id=uid(n)).status_code
 
