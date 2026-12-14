@@ -1,5 +1,8 @@
 package com.qori.app.ui.screens
 
+import com.qori.app.ui.TituloQori
+import com.qori.app.ui.EspacioPantalla
+import com.qori.app.ui.EspacioBloque
 import com.qori.app.ui.mensajeQori
 import androidx.compose.ui.res.stringResource
 import com.qori.app.R
@@ -33,7 +36,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
 import com.qori.app.viewmodel.MovementCorrectionViewModel
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -56,10 +58,10 @@ internal fun EditMovementScreen(
 
     Column(
         modifier = Modifier.fillMaxSize().safeDrawingPadding().imePadding()
-            .verticalScroll(rememberScrollState()).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .verticalScroll(rememberScrollState()).padding(EspacioPantalla),
+        verticalArrangement = Arrangement.spacedBy(EspacioBloque)
     ) {
-        Text(stringResource(R.string.ui_editar_movimiento), style = MaterialTheme.typography.headlineSmall)
+        TituloQori(stringResource(R.string.ui_editar_movimiento))
         if (modelo.cargando) CircularProgressIndicator()
         modelo.error?.let { Text(mensajeQori(it), color = MaterialTheme.colorScheme.error) }
         if (movimiento != null) {

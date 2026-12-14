@@ -1,5 +1,6 @@
 package com.qori.app.ui.screens
 
+import com.qori.app.ui.TituloQori
 import com.qori.app.ui.mensajeQori
 import androidx.compose.ui.res.stringResource
 import com.qori.app.R
@@ -49,7 +50,7 @@ fun BalancesScreen(
     ) {
         item { TextButton(onClick = onBack) { Text(stringResource(R.string.profile_back)) } }
         item {
-            Text(stringResource(R.string.ui_mis_saldos), style = MaterialTheme.typography.headlineSmall)
+            TituloQori(stringResource(R.string.ui_mis_saldos))
             Text(
                 stringResource(R.string.ui_registrado_saldo_inicial_ingresos_gastos_transfe) +
                     stringResource(R.string.ui_disponible_registrado_reservado_en_metas),

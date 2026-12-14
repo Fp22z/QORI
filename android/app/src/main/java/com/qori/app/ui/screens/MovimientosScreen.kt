@@ -1,5 +1,18 @@
 package com.qori.app.ui.screens
 
+import com.qori.app.ui.ColoresFiltroQori
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material3.FilterChip
+import androidx.compose.ui.Alignment
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalResources
+import com.qori.app.ui.TituloQori
+import com.qori.app.ui.TarjetaQori
+import com.qori.app.ui.IconoQori
+import com.qori.app.ui.EstadoVacioQori
+import com.qori.app.ui.EspacioPantalla
+import com.qori.app.ui.EspacioBloque
 import com.qori.app.ui.mensajeQori
 import androidx.compose.ui.res.stringResource
 import com.qori.app.R
@@ -8,15 +21,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -39,12 +49,12 @@ import java.text.NumberFormat
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 private val formatoFecha = DateTimeFormatter.ofPattern("dd/MM/uuuu")
 // "HU 19 aquí empieza"
 // Compone la pantalla de movimientos con el estado disponible y conecta las acciones del usuario.
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 internal fun MovimientosScreen(
     token: String,
     onIngreso: () -> Unit,
@@ -102,25 +112,45 @@ internal fun MovimientosScreen(
         historialViewModel.recargar(token)
     }
 
+    var mostrarFiltros by rememberSaveable { mutableStateOf(false) }
     LazyColumn(
         state = lista,
         modifier = Modifier.fillMaxSize().safeDrawingPadding(),
-        contentPadding = PaddingValues(20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        contentPadding = PaddingValues(EspacioPantalla),
+        verticalArrangement = Arrangement.spacedBy(EspacioBloque)
     ) {
         item {
-            Column {
-                Text(stringResource(R.string.ui_movimientos), style = MaterialTheme.typography.headlineSmall)
-                Button(onClick = onIngreso, enabled = !anulando) { Text(stringResource(R.string.ui_registrar_ingreso)) }
-                Button(onClick = onGasto, enabled = !anulando) { Text(stringResource(R.string.home_expense)) }
-                Button(onClick = onTransferir, enabled = !anulando) { Text(stringResource(R.string.ui_transferir_entre_cuentas)) }
+            TituloQori(stringResource(R.string.ui_movimientos), stringResource(R.string.qori_movement_subtitle))
+        }
+        item {
+            TarjetaQori {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = onIngreso, enabled = !anulando) { Text(stringResource(R.string.ui_registrar_ingreso)) }
+                    OutlinedButton(onClick = onGasto, enabled = !anulando) { Text(stringResource(R.string.home_expense)) }
+                    OutlinedButton(onClick = onTransferir, enabled = !anulando) { Text(stringResource(R.string.ui_transferir_entre_cuentas)) }
+                }
             }
         }
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                FiltroLista(stringResource(R.string.ui_tipo), filtros.tipo, tiposHistorial) {
-                    historialViewModel.editarFiltros(filtros.copy(tipo = it, categoriaId = null))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                tiposHistorial.forEach { (tipo, nombre) ->
+                    FilterChip(selected = filtros.tipo == tipo, onClick = {
+                        historialViewModel.editarFiltros(filtros.copy(tipo = tipo, categoriaId = null))
+                    }, enabled = !cargando && !anulando, label = { Text(nombre) }, colors = ColoresFiltroQori())
                 }
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { mostrarFiltros = !mostrarFiltros }, enabled = !anulando) {
+                    Text(stringResource(R.string.qori_filters))
+                }
+                Button(onClick = { historialViewModel.aplicarFiltros(token) }, enabled = !cargando && !anulando) {
+                    Text(stringResource(R.string.ui_aplicar_filtros))
+                }
+            }
+            historialViewModel.errorFechas?.let { Text(mensajeQori(it), color = MaterialTheme.colorScheme.error) }
+        }
+        if (mostrarFiltros) item {
+            TarjetaQori {
                 FiltroLista(stringResource(R.string.ui_cuenta), filtros.cuentaId, cuentas) {
                     historialViewModel.editarFiltros(filtros.copy(cuentaId = it))
                 }
@@ -135,21 +165,15 @@ internal fun MovimientosScreen(
                 FiltroFecha(stringResource(R.string.indicator_to), filtros.hasta) {
                     historialViewModel.editarFiltros(filtros.copy(hasta = it))
                 }
-                historialViewModel.errorFechas?.let {
-                    Text(mensajeQori(it), color = MaterialTheme.colorScheme.error)
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { historialViewModel.aplicarFiltros(token) }, enabled = !cargando && !anulando) {
-                        Text(stringResource(R.string.ui_aplicar_filtros))
-                    }
-                    TextButton(enabled = !cargando && !anulando, onClick = {
-                        historialViewModel.editarFiltros(FiltrosHistorial())
-                        historialViewModel.aplicarFiltros(token)
-                    }) { Text(stringResource(R.string.ui_limpiar)) }
-                }
-                TextButton(enabled = !cargando && !anulando, onClick = { historialViewModel.recargar(token) }) {
-                    Text(stringResource(R.string.ui_actualizar_historial))
-                }
+                TextButton(enabled = !cargando && !anulando, onClick = {
+                    historialViewModel.editarFiltros(FiltrosHistorial())
+                    historialViewModel.aplicarFiltros(token)
+                }) { Text(stringResource(R.string.ui_limpiar)) }
+            }
+        }
+        item {
+            TextButton(enabled = !cargando && !anulando, onClick = { historialViewModel.recargar(token) }) {
+                Text(stringResource(R.string.ui_actualizar_historial))
             }
         }
 
@@ -160,7 +184,7 @@ internal fun MovimientosScreen(
             item { Text(mensajeQori(error), color = MaterialTheme.colorScheme.error) }
         }
         if (!cargando && error == null && historialViewModel.movimientos.isEmpty()) {
-            item { Text(stringResource(R.string.ui_no_hay_movimientos_para_los_filtros_seleccionado)) }
+            item { EstadoVacioQori(stringResource(R.string.ui_no_hay_movimientos_para_los_filtros_seleccionado), R.drawable.ic_qori_nav_movimientos) }
         }
         items(historialViewModel.movimientos, key = { it.id }) { movimiento ->
             FilaMovimiento(
@@ -210,7 +234,7 @@ private fun FiltroLista(
 private fun FiltroFecha(etiqueta: String, fecha: LocalDate?, onCambiar: (LocalDate?) -> Unit) {
     val seleccionarFecha = rememberSelectorFecha()
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(onClick = {
+        OutlinedButton(modifier = Modifier.weight(1f), onClick = {
             val inicial = fecha ?: LocalDate.now(ZoneId.of("America/Lima"))
             seleccionarFecha(inicial) { onCambiar(it) }
         }) { Text("$etiqueta: ${fecha?.format(formatoFecha) ?: stringResource(R.string.ui_cualquier_fecha)}") }
@@ -238,32 +262,40 @@ private fun FilaMovimiento(
         "EXPENSE" -> "−"
         else -> ""
     }
-    val formatoImporte = remember {
-        NumberFormat.getNumberInstance(Locale.forLanguageTag("es-PE")).apply {
+    val idioma = LocalResources.current.configuration.locales[0]
+    val formatoImporte = remember(idioma) {
+        NumberFormat.getNumberInstance(idioma).apply {
             minimumFractionDigits = 2
             maximumFractionDigits = 2
         }
     }
     val importe = formatoImporte.format(movimiento.amount)
     val fecha = LocalDate.parse(movimiento.occurredOn).format(formatoFecha)
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Text("$tipo · $signo$importe ${movimiento.account.currency}", style = MaterialTheme.typography.titleMedium)
-            val destino = movimiento.toAccount
-            if (destino == null) Text("$fecha · ${movimiento.account.name}")
-            else Text("$fecha · ${movimiento.account.name} → ${destino.name}")
-            movimiento.category?.takeIf { it.isNotBlank() }?.let { Text(it) }
-            movimiento.description?.takeIf { it.isNotBlank() }?.let { Text(it) }
-            if (movimiento.esAnulado) {
-                Text(stringResource(R.string.ui_anulado), color = MaterialTheme.colorScheme.error)
+    val titulo = movimiento.description?.takeIf { it.isNotBlank() }
+        ?: movimiento.category?.takeIf { it.isNotBlank() } ?: tipo
+    val tema = MaterialTheme.colorScheme
+    val colorImporte = when (movimiento.type) {
+        "INCOME" -> tema.primary
+        "EXPENSE" -> tema.error
+        else -> tema.secondary
+    }
+    TarjetaQori {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconoQori(R.drawable.ic_qori_nav_movimientos, secundario = movimiento.type == "TRANSFER")
+            Column(Modifier.weight(1f)) {
+                Text(titulo, style = MaterialTheme.typography.titleMedium)
+                Text(tipo, style = MaterialTheme.typography.bodySmall, color = tema.onSurfaceVariant)
             }
-            if (movimiento.permiteCambios) {
-                TextButton(onClick = onEditar, enabled = habilitado) { Text(stringResource(R.string.ui_editar_movimiento)) }
-                TextButton(onClick = onAnular, enabled = habilitado) { Text(stringResource(R.string.ui_anular_movimiento)) }
-            }
+        }
+        Text("$signo$importe ${movimiento.account.currency}", style = MaterialTheme.typography.titleLarge, color = colorImporte)
+        val destino = movimiento.toAccount
+        Text(if (destino == null) "$fecha · ${movimiento.account.name}" else "$fecha · ${movimiento.account.name} → ${destino.name}",
+            style = MaterialTheme.typography.bodySmall, color = tema.onSurfaceVariant)
+        movimiento.category?.takeIf { it.isNotBlank() && it != titulo }?.let { Text(it) }
+        if (movimiento.esAnulado) Text(stringResource(R.string.ui_anulado), color = tema.error)
+        if (movimiento.permiteCambios) {
+            TextButton(onClick = onEditar, enabled = habilitado) { Text(stringResource(R.string.ui_editar_movimiento)) }
+            TextButton(onClick = onAnular, enabled = habilitado) { Text(stringResource(R.string.ui_anular_movimiento)) }
         }
     }
 }

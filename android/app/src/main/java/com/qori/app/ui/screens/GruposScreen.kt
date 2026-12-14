@@ -1,18 +1,19 @@
 package com.qori.app.ui.screens
 
+import androidx.compose.ui.Alignment
+import com.qori.app.ui.TituloQori
+import com.qori.app.ui.TarjetaQori
+import com.qori.app.ui.IconoQori
+import com.qori.app.ui.EstadoVacioQori
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -83,7 +84,7 @@ internal fun GruposScreen(token: String, modelo: GruposViewModel, volverInicio: 
                     Text(stringResource(R.string.profile_back))
                 }
             }
-            Text(detalle?.nombre ?: stringResource(R.string.ui_grupos), style = MaterialTheme.typography.headlineSmall)
+            TituloQori(detalle?.nombre ?: stringResource(R.string.ui_grupos))
             TextButton(onClick = { modelo.cargar(token) }, enabled = !modelo.guardando) {
                 Text(stringResource(R.string.ui_actualizar))
             }
@@ -105,26 +106,27 @@ internal fun GruposScreen(token: String, modelo: GruposViewModel, volverInicio: 
             }
             val grupos = modelo.grupos.orEmpty()
             if (grupos.isEmpty() && !modelo.cargando && modelo.errorLista == null) {
-                item { Text(stringResource(R.string.group_empty)) }
+                item { EstadoVacioQori(stringResource(R.string.group_empty), R.drawable.ic_qori_nav_grupos) }
             }
             items(grupos, key = { it.id }) { grupo ->
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(grupo.nombre, style = MaterialTheme.typography.titleMedium)
-                        if (grupo.membresia == "INVITED") {
-                            Text(stringResource(R.string.group_invitation))
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                TextButton(onClick = { modelo.responder(token, grupo.id, true) }, enabled = !modelo.guardando) {
-                                    Text(stringResource(R.string.group_accept))
-                                }
-                                TextButton(onClick = { modelo.responder(token, grupo.id, false) }, enabled = !modelo.guardando) {
-                                    Text(stringResource(R.string.group_decline))
-                                }
+                TarjetaQori {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        IconoQori(R.drawable.ic_qori_nav_grupos)
+                        Text(grupo.nombre, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    }
+                    if (grupo.membresia == "INVITED") {
+                        Text(stringResource(R.string.group_invitation))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton(onClick = { modelo.responder(token, grupo.id, true) }, enabled = !modelo.guardando) {
+                                Text(stringResource(R.string.group_accept))
                             }
-                        } else {
-                            TextButton(onClick = { modelo.abrir(token, grupo.id) }, enabled = !modelo.guardando) {
-                                Text(stringResource(R.string.group_open))
+                            TextButton(onClick = { modelo.responder(token, grupo.id, false) }, enabled = !modelo.guardando) {
+                                Text(stringResource(R.string.group_decline))
                             }
+                        }
+                    } else {
+                        TextButton(onClick = { modelo.abrir(token, grupo.id) }, enabled = !modelo.guardando) {
+                            Text(stringResource(R.string.group_open))
                         }
                     }
                 }
@@ -156,14 +158,12 @@ internal fun GruposScreen(token: String, modelo: GruposViewModel, volverInicio: 
             item { Text(stringResource(R.string.group_expenses), style = MaterialTheme.typography.titleMedium) }
             if (detalle.gastos.isEmpty()) item { Text(stringResource(R.string.group_no_expenses)) }
             items(detalle.gastos, key = { "gasto-${it.id}" }) { gasto ->
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(gasto.descripcion, style = MaterialTheme.typography.titleSmall)
-                        Text("${formato.format(gasto.importe)} ${gasto.moneda} · ${LocalDate.parse(gasto.fecha).format(fecha)}")
-                        Text(stringResource(R.string.group_paid_by, gasto.pagador_nombre))
-                        gasto.cuotas.forEach { cuota ->
-                            Text("${cuota.nombre} · ${formato.format(cuota.importe)} ${gasto.moneda}")
-                        }
+                TarjetaQori {
+                    Text(gasto.descripcion, style = MaterialTheme.typography.titleSmall)
+                    Text("${formato.format(gasto.importe)} ${gasto.moneda} · ${LocalDate.parse(gasto.fecha).format(fecha)}")
+                    Text(stringResource(R.string.group_paid_by, gasto.pagador_nombre))
+                    gasto.cuotas.forEach { cuota ->
+                        Text("${cuota.nombre} · ${formato.format(cuota.importe)} ${gasto.moneda}")
                     }
                 }
             }
@@ -175,7 +175,7 @@ internal fun GruposScreen(token: String, modelo: GruposViewModel, volverInicio: 
                 val porPagar = deuda.deudor_id == detalle.miembro_id
                 val id = if (porPagar) deuda.acreedor_id else deuda.deudor_id
                 val persona = nombres[id] ?: stringResource(R.string.group_member)
-                Column {
+                TarjetaQori {
                     Text(
                         stringResource(
                             if (porPagar) R.string.group_due_to else R.string.group_due_from,
@@ -193,7 +193,7 @@ internal fun GruposScreen(token: String, modelo: GruposViewModel, volverInicio: 
                 item { Text(stringResource(R.string.group_pending_receipts), style = MaterialTheme.typography.titleMedium) }
             }
             items(detalle.recepciones, key = { "pago-${it.id}" }) { pago ->
-                Column {
+                TarjetaQori {
                     Text(stringResource(
                         R.string.group_due_from,
                         nombres[pago.deudor_id] ?: stringResource(R.string.group_member),

@@ -1,5 +1,7 @@
 package com.qori.app.ui.screens
 
+import com.qori.app.ui.TituloQori
+
 import com.qori.app.ui.mensajeQori
 import androidx.compose.ui.res.stringResource
 import com.qori.app.R
@@ -151,7 +153,7 @@ fun CategoriesScreen(
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         item { TextButton(onClick = volver, enabled = !ocupado) { Text(stringResource(R.string.profile_back)) } }
-        item { Text(stringResource(if (archivadas) R.string.category_archived_title else R.string.ui_categorias), style = MaterialTheme.typography.headlineSmall) }
+        item { TituloQori(stringResource(if (archivadas) R.string.category_archived_title else R.string.ui_categorias)) }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(

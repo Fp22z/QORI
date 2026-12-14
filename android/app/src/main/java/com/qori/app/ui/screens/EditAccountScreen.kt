@@ -1,5 +1,8 @@
 package com.qori.app.ui.screens
 
+import com.qori.app.ui.TituloQori
+import com.qori.app.ui.EspacioPantalla
+import com.qori.app.ui.EspacioBloque
 import com.qori.app.ui.mensajeQori
 import androidx.compose.ui.res.stringResource
 import com.qori.app.R
@@ -30,7 +33,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import com.qori.app.viewmodel.EditAccountViewModel
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -66,10 +68,10 @@ internal fun EditAccountScreen(
             .safeDrawingPadding()
             .imePadding()
             .verticalScroll(rememberScrollState())
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(EspacioPantalla),
+        verticalArrangement = Arrangement.spacedBy(EspacioBloque)
     ) {
-        Text(stringResource(R.string.ui_editar_cuenta), style = MaterialTheme.typography.headlineSmall)
+        TituloQori(stringResource(R.string.ui_editar_cuenta))
         if (cargando) {
             CircularProgressIndicator()
         }

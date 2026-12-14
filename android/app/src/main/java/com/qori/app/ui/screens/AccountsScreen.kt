@@ -1,5 +1,13 @@
 package com.qori.app.ui.screens
 
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import com.qori.app.ui.TituloQori
+import com.qori.app.ui.IconoQori
+import com.qori.app.ui.TarjetaQori
+import com.qori.app.ui.EstadoVacioQori
+import com.qori.app.ui.EspacioPantalla
 import com.qori.app.ui.mensajeQori
 import androidx.compose.ui.res.stringResource
 import com.qori.app.R
@@ -76,7 +84,7 @@ fun AccountsScreen(
         modifier = Modifier
             .fillMaxSize()
             .safeDrawingPadding(),
-        contentPadding = PaddingValues(20.dp),
+        contentPadding = PaddingValues(EspacioPantalla),
         verticalArrangement = Arrangement.spacedBy(10.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -86,15 +94,36 @@ fun AccountsScreen(
                     Text(stringResource(R.string.profile_back))
                 }
 
-                Text(
+                TituloQori(
                     stringResource(R.string.home_accounts),
-                    style = MaterialTheme.typography.headlineSmall
+                    stringResource(R.string.ui_saldo_por_cuenta_virtual)
                 )
+            }
+        }
 
-                Text(
-                    stringResource(R.string.ui_saldo_por_cuenta_virtual),
-                    style = MaterialTheme.typography.bodySmall
-                )
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Button(
+                    onClick = onCreate,
+                    enabled = !ocupado,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(stringResource(R.string.ui_agregar_cuenta))
+                }
+
+                if (!accounts.isNullOrEmpty()) {
+                    OutlinedButton(
+                        onClick = onIncome,
+                        enabled = !ocupado,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(stringResource(R.string.ui_registrar_ingreso))
+                    }
+                }
+
+                TextButton(onClick = onCategories, enabled = !ocupado) {
+                    Text(stringResource(R.string.ui_consultar_categorias))
+                }
             }
         }
 
@@ -136,9 +165,10 @@ fun AccountsScreen(
             accounts.isEmpty() -> item(
                 span = { GridItemSpan(maxLineSpan) }
             ) {
-                Text(
+                EstadoVacioQori(
                     stringResource(R.string.ui_todavia_no_tienes_cuentas) +
-                            stringResource(R.string.ui_agrega_una_para_registrar_tus_ingresos)
+                        stringResource(R.string.ui_agrega_una_para_registrar_tus_ingresos),
+                    R.drawable.ic_qori_nav_cuentas
                 )
             }
 
@@ -188,29 +218,35 @@ fun AccountsScreen(
                 }
 
                 items(current, key = { it.id }) { account ->
-                    OutlinedCard(
-                        Modifier.fillMaxWidth()
-                    ) {
-                        Column(Modifier.padding(14.dp)) {
-                            Text(
-                                account.name,
-                                style = MaterialTheme.typography.titleMedium
-                            )
-
-                            Text(
-                                "${account.currency} · Disponible " +
-                                        formatMoney(
-                                            account.currency,
-                                            account.availableBalance.toBigDecimal()
-                                        )
-                            )
-
-                            TextButton(onClick = { onEdit(account.id) }, enabled = !ocupado) {
-                                Text(stringResource(R.string.ui_editar_cuenta))
+                    var menu by remember { mutableStateOf(false) }
+                    TarjetaQori {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            IconoQori(R.drawable.ic_qori_nav_cuentas)
+                            Column(Modifier.weight(1f)) {
+                                Text(account.name, style = MaterialTheme.typography.titleMedium)
+                                Text(account.currency, style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-
-                            TextButton(onClick = { cuentaParaDesactivar = account }, enabled = !ocupado) {
-                                Text(stringResource(R.string.ui_desactivar_cuenta))
+                        }
+                        Text(
+                            formatMoney(account.currency, account.availableBalance.toBigDecimal()),
+                            style = MaterialTheme.typography.titleLarge
+                        )
+                        Text(stringResource(R.string.ui_disponible), style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Box {
+                            TextButton(onClick = { menu = true }, enabled = !ocupado) {
+                                Text(stringResource(R.string.qori_account_actions))
+                            }
+                            DropdownMenu(expanded = menu && !ocupado, onDismissRequest = { menu = false }) {
+                                DropdownMenuItem(text = { Text(stringResource(R.string.ui_editar_cuenta)) }, onClick = {
+                                    menu = false
+                                    onEdit(account.id)
+                                })
+                                DropdownMenuItem(text = { Text(stringResource(R.string.ui_desactivar_cuenta)) }, onClick = {
+                                    menu = false
+                                    cuentaParaDesactivar = account
+                                })
                             }
                         }
                     }
@@ -218,31 +254,7 @@ fun AccountsScreen(
             }
         }
 
-        item(span = { GridItemSpan(maxLineSpan) }) {
-            Column {
-                Button(
-                    onClick = onCreate,
-                    enabled = !ocupado,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(stringResource(R.string.ui_agregar_cuenta))
-                }
 
-                if (!accounts.isNullOrEmpty()) {
-                    OutlinedButton(
-                        onClick = onIncome,
-                        enabled = !ocupado,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(stringResource(R.string.ui_registrar_ingreso))
-                    }
-                }
-
-                TextButton(onClick = onCategories, enabled = !ocupado) {
-                    Text(stringResource(R.string.ui_consultar_categorias))
-                }
-            }
-        }
     }
 }
 

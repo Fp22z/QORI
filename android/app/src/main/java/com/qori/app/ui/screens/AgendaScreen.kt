@@ -1,5 +1,12 @@
 package com.qori.app.ui.screens
 
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material3.CardDefaults
+import com.qori.app.ui.TituloQori
+import com.qori.app.ui.TarjetaQori
+import com.qori.app.ui.EspacioPantalla
+import com.qori.app.ui.EspacioBloque
+import com.qori.app.ui.EstadoVacioQori
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -46,65 +53,81 @@ internal fun AgendaScreen(token: String, modelo: AgendaViewModel, volver: () -> 
     LaunchedEffect(token) { modelo.cargar(token) }
     BackHandler(onBack = volver)
 
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        TextButton(onClick = volver) { Text(stringResource(R.string.agenda_volver)) }
-        Text(stringResource(R.string.agenda_titulo), style = MaterialTheme.typography.headlineSmall)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextButton(onClick = { modelo.cargar(token, modelo.mes.minusMonths(1)) }, enabled = !modelo.ocupado) {
-                Text(stringResource(R.string.agenda_anterior))
-            }
-            TextButton(
-                onClick = { modelo.cargar(token, modelo.mes.plusMonths(1)) },
-                enabled = !modelo.ocupado && modelo.puedeAvanzar()
-            ) { Text(stringResource(R.string.agenda_siguiente)) }
-        }
-        Text(modelo.mes.format(DateTimeFormatter.ofPattern("LLLL yyyy", idioma)))
-        Button(onClick = { modelo.limpiarError(); crear = true }, enabled = !modelo.ocupado) {
-            Text(stringResource(R.string.agenda_programar))
-        }
-        if (modelo.ocupado) LinearProgressIndicator(Modifier.fillMaxWidth())
-        if (!crear && detalle == null) {
-            modelo.error?.let {
-                Text(stringResource(it), color = MaterialTheme.colorScheme.error)
-                TextButton(onClick = { modelo.cargar(token) }, enabled = !modelo.ocupado) {
-                    Text(stringResource(R.string.agenda_reintentar))
+    val porDia = modelo.registros.groupBy(RegistroAgenda::fecha)
+    LazyColumn(
+        Modifier.fillMaxSize(), contentPadding = PaddingValues(EspacioPantalla),
+        verticalArrangement = Arrangement.spacedBy(EspacioBloque)
+    ) {
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = volver) { Text(stringResource(R.string.agenda_volver)) }
+                TituloQori(stringResource(R.string.agenda_titulo))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = { modelo.cargar(token, modelo.mes.minusMonths(1)) }, enabled = !modelo.ocupado) {
+                        Text(stringResource(R.string.agenda_anterior))
+                    }
+                    TextButton(
+                        onClick = { modelo.cargar(token, modelo.mes.plusMonths(1)) },
+                        enabled = !modelo.ocupado && modelo.puedeAvanzar()
+                    ) { Text(stringResource(R.string.agenda_siguiente)) }
+                }
+                Text(modelo.mes.format(DateTimeFormatter.ofPattern("LLLL yyyy", idioma)), style = MaterialTheme.typography.titleMedium)
+                Button(onClick = { modelo.limpiarError(); crear = true }, enabled = !modelo.ocupado) {
+                    Text(stringResource(R.string.agenda_programar))
+                }
+                if (modelo.ocupado) LinearProgressIndicator(Modifier.fillMaxWidth())
+                if (!crear && detalle == null) {
+                    modelo.error?.let {
+                        Text(stringResource(it), color = MaterialTheme.colorScheme.error)
+                        TextButton(onClick = { modelo.cargar(token) }, enabled = !modelo.ocupado) {
+                            Text(stringResource(R.string.agenda_reintentar))
+                        }
+                    }
                 }
             }
         }
-        val porDia = modelo.registros.groupBy(RegistroAgenda::fecha)
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            item {
+        item {
+            TarjetaQori {
                 CalendarioAgenda(
                     mes = modelo.mes,
                     diasConMovimientos = porDia.keys.map { LocalDate.parse(it).dayOfMonth }.toSet(),
                     seleccionado = dia,
                     idioma = idioma
                 ) { elegido -> dia = if (dia == elegido) null else elegido }
-                if (dia != null) TextButton(onClick = { dia = null }) {
-                    Text(stringResource(R.string.agenda_todos_los_dias))
-                }
-                if (porDia.isEmpty() && !modelo.ocupado && modelo.error == null) {
-                    Text(stringResource(R.string.agenda_vacia))
-                } else if (dia != null && modelo.mes.atDay(dia ?: 1).toString() !in porDia) {
-                    Text(stringResource(R.string.agenda_dia_vacio))
-                }
             }
-            porDia.filterKeys { dia == null || LocalDate.parse(it).dayOfMonth == dia }
-                .forEach { (fecha, registros) ->
+            if (dia != null) TextButton(onClick = { dia = null }) {
+                Text(stringResource(R.string.agenda_todos_los_dias))
+            }
+            if (porDia.isEmpty() && !modelo.ocupado && modelo.error == null) {
+                EstadoVacioQori(stringResource(R.string.agenda_vacia), R.drawable.ic_qori_nav_planificar)
+            } else if (dia != null && modelo.mes.atDay(dia ?: 1).toString() !in porDia) {
+                Text(stringResource(R.string.agenda_dia_vacio))
+            }
+        }
+        porDia.filterKeys { dia == null || LocalDate.parse(it).dayOfMonth == dia }
+            .forEach { (fecha, registros) ->
                 item(key = fecha) {
                     Text(LocalDate.parse(fecha).format(formato), style = MaterialTheme.typography.titleSmall)
                 }
                 items(registros, key = { it.id }) { registro ->
-                    Card(onClick = { modelo.limpiarError(); detalle = registro }, modifier = Modifier.fillMaxWidth()) {
+                    val tema = MaterialTheme.colorScheme
+                    val color = when {
+                        estadoAgenda(registro) == R.string.agenda_pendiente_vencida -> tema.tertiaryContainer
+                        registro.estado == "CONFIRMED" -> tema.primaryContainer
+                        else -> tema.surface
+                    }
+                    Card(onClick = { modelo.limpiarError(); detalle = registro },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = color)) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(registro.descripcion?.takeIf { it.isNotBlank() } ?: registro.categoria ?: stringResource(R.string.agenda_transferencia))
+                            Text(registro.descripcion?.takeIf { it.isNotBlank() } ?: registro.categoria ?: stringResource(R.string.agenda_transferencia),
+                                style = MaterialTheme.typography.titleMedium)
                             Text("${registro.moneda} ${registro.importe}")
                             Text(stringResource(estadoAgenda(registro)))
                         }
                     }
                 }
             }
-        }
     }
     if (crear) ProgramacionDialog(token, modelo) { crear = false; modelo.limpiarError() }
     detalle?.let { registro ->

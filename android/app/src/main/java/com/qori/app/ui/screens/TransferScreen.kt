@@ -1,5 +1,8 @@
 package com.qori.app.ui.screens
 
+import com.qori.app.ui.TituloQori
+import com.qori.app.ui.EspacioPantalla
+import com.qori.app.ui.EspacioBloque
 import com.qori.app.ui.mensajeQori
 import androidx.compose.ui.res.stringResource
 import com.qori.app.R
@@ -12,7 +15,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
 import com.qori.app.data.model.AccountResponse
 import com.qori.app.viewmodel.TransferViewModel
 
@@ -33,10 +35,10 @@ internal fun TransferScreen(token: String, onBack: () -> Unit, onSaved: () -> Un
     BackHandler(onBack = volver)
 
     Column(
-        Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(EspacioPantalla),
+        verticalArrangement = Arrangement.spacedBy(EspacioBloque)
     ) {
-        Text(stringResource(R.string.ui_transferir_entre_cuentas), style = MaterialTheme.typography.headlineSmall)
+        TituloQori(stringResource(R.string.ui_transferir_entre_cuentas))
         if (ocupado) LinearProgressIndicator(Modifier.fillMaxWidth())
         modelo.error?.let { Text(mensajeQori(it), color = MaterialTheme.colorScheme.error) }
         if (pendiente != null) {

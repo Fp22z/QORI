@@ -1,5 +1,13 @@
 package com.qori.app.ui.screens
 
+import com.qori.app.ui.ColoresFiltroQori
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.Surface
+import com.qori.app.ui.TituloQori
+import com.qori.app.ui.TarjetaQori
 import com.qori.app.ui.mensajeQori
 import androidx.compose.ui.res.stringResource
 import com.qori.app.R
@@ -23,7 +31,8 @@ fun ProfileScreen(
     correo: String,
     onBack: () -> Unit,
     onSaved: (String, String) -> Unit,
-    profileViewModel: ProfileViewModel = viewModel()
+    profileViewModel: ProfileViewModel = viewModel(),
+    onCerrarSesion: (() -> Unit)? = null
 ) {
     val nombre = profileViewModel.nombre
     val idioma = profileViewModel.idioma
@@ -59,7 +68,7 @@ fun ProfileScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         TextButton(onClick = onBack, enabled = !guardando) { Text(stringResource(R.string.profile_back)) }
-        Text(stringResource(R.string.profile_title), style = MaterialTheme.typography.headlineSmall)
+        TituloQori(stringResource(R.string.profile_title))
 
         if (!cargado) {
             if (error.isNotEmpty()) {
@@ -69,6 +78,21 @@ fun ProfileScreen(
                 CircularProgressIndicator()
             }
         } else {
+            TarjetaQori(color = MaterialTheme.colorScheme.primaryContainer) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary) {
+                        Box(Modifier.size(50.dp), contentAlignment = Alignment.Center) {
+                            Text(nombre.trim().take(1).uppercase().ifEmpty { "Q" }, style = MaterialTheme.typography.titleLarge)
+                        }
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(nombre, style = MaterialTheme.typography.titleMedium)
+                        Text(correo, style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
             OutlinedTextField(
                 value = nombre,
                 onValueChange = profileViewModel::cambiarNombre,
@@ -88,14 +112,14 @@ fun ProfileScreen(
 
             Text(stringResource(R.string.profile_language), style = MaterialTheme.typography.labelLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(idioma == "es", { profileViewModel.cambiarIdioma("es") }, { Text("Español") }, enabled = !guardando)
-                FilterChip(idioma == "en", { profileViewModel.cambiarIdioma("en") }, { Text("English") }, enabled = !guardando)
+                FilterChip(idioma == "es", { profileViewModel.cambiarIdioma("es") }, { Text("Español") }, enabled = !guardando, colors = ColoresFiltroQori())
+                FilterChip(idioma == "en", { profileViewModel.cambiarIdioma("en") }, { Text("English") }, enabled = !guardando, colors = ColoresFiltroQori())
             }
 
             Text(stringResource(R.string.profile_currency), style = MaterialTheme.typography.labelLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(moneda == "PEN", { profileViewModel.cambiarMoneda("PEN") }, { Text(stringResource(R.string.currency_soles)) }, enabled = !guardando)
-                FilterChip(moneda == "USD", { profileViewModel.cambiarMoneda("USD") }, { Text(stringResource(R.string.currency_dollars)) }, enabled = !guardando)
+                FilterChip(moneda == "PEN", { profileViewModel.cambiarMoneda("PEN") }, { Text(stringResource(R.string.currency_soles)) }, enabled = !guardando, colors = ColoresFiltroQori())
+                FilterChip(moneda == "USD", { profileViewModel.cambiarMoneda("USD") }, { Text(stringResource(R.string.currency_dollars)) }, enabled = !guardando, colors = ColoresFiltroQori())
             }
 
             if (error.isNotEmpty()) Text(mensajeQori(error), color = MaterialTheme.colorScheme.error)
@@ -107,5 +131,13 @@ fun ProfileScreen(
                 modifier = Modifier.fillMaxWidth()
             ) { Text(stringResource(if (guardando) R.string.profile_saving else R.string.profile_save)) }
         }
+        if (onCerrarSesion != null) {
+            OutlinedButton(
+                onClick = onCerrarSesion,
+                enabled = !guardando,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(stringResource(R.string.home_logout)) }
+        }
+
     }
 }

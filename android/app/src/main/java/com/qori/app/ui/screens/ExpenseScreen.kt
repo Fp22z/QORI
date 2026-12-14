@@ -1,5 +1,7 @@
 package com.qori.app.ui.screens
 
+import com.qori.app.ui.TituloQori
+import com.qori.app.ui.EspacioPantalla
 import com.qori.app.ui.mensajeQori
 import androidx.compose.ui.res.stringResource
 import com.qori.app.R
@@ -77,13 +79,10 @@ fun ExpenseScreen(
             .safeDrawingPadding()
             .imePadding()
             .verticalScroll(rememberScrollState())
-            .padding(20.dp),
+            .padding(EspacioPantalla),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Text(
-            stringResource(R.string.home_expense),
-            style = MaterialTheme.typography.headlineSmall
-        )
+        TituloQori(stringResource(R.string.home_expense))
 
         when {
             loadError.isNotEmpty() -> {

@@ -1,5 +1,13 @@
 package com.qori.app.ui.screens
 
+import com.qori.app.ui.ColoresFiltroQori
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CardDefaults
+import com.qori.app.ui.ProgresoQori
+import com.qori.app.ui.TarjetaQori
+import com.qori.app.ui.EstadoVacioQori
+import com.qori.app.ui.EspacioBloque
 import com.qori.app.ui.mensajeQori
 import androidx.compose.ui.res.stringResource
 import com.qori.app.R
@@ -7,11 +15,9 @@ import com.qori.app.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.FilterChip
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
@@ -20,6 +26,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -30,6 +37,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.unit.dp
+import com.qori.app.viewmodel.BalancesViewModel
 import com.qori.app.viewmodel.DashboardViewModel
 import com.qori.app.viewmodel.PeriodoDashboard
 import java.text.NumberFormat
@@ -57,9 +65,8 @@ internal fun IndicadoresDashboard(token: String, modelo: DashboardViewModel) {
     }
     LaunchedEffect(token) { modelo.actualizar(token) }
 
-    Spacer(Modifier.height(24.dp))
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.indicator_title), style = MaterialTheme.typography.headlineSmall)
+    Column(verticalArrangement = Arrangement.spacedBy(EspacioBloque)) {
+        Text(stringResource(R.string.indicator_title), style = MaterialTheme.typography.titleLarge)
         Box {
             OutlinedButton(onClick = { menu = true }) { Text(etiquetaPeriodo(modelo.periodo)) }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -76,7 +83,8 @@ internal fun IndicadoresDashboard(token: String, modelo: DashboardViewModel) {
                 FilterChip(
                     selected = monedaElegida == moneda,
                     onClick = { monedaElegida = moneda },
-                    label = { Text(moneda) }
+                    label = { Text(moneda) },
+                    colors = ColoresFiltroQori()
                 )
             }
         }
@@ -99,14 +107,70 @@ internal fun IndicadoresDashboard(token: String, modelo: DashboardViewModel) {
             OutlinedButton(onClick = { modelo.actualizar(token) }) { Text(stringResource(R.string.common_retry)) }
         }
         if (datos != null) {
-            if (datos.all { it.movimientos == 0L }) Text(stringResource(R.string.indicator_empty))
             datos.forEach { moneda ->
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(moneda.moneda, style = MaterialTheme.typography.titleMedium)
-                        Text(stringResource(R.string.indicator_income, formatoImporte.format(moneda.ingresos)))
-                        Text(stringResource(R.string.indicator_expense, formatoImporte.format(moneda.gastos)))
-                        Text(stringResource(R.string.indicator_net, formatoImporte.format(moneda.balance)))
+                val tema = MaterialTheme.colorScheme
+                TarjetaQori(color = tema.surfaceContainerLow) {
+                    Text(stringResource(R.string.qori_period_net), style = MaterialTheme.typography.labelLarge)
+                    Text("${formatoImporte.format(moneda.balance)} ${moneda.moneda}",
+                        style = MaterialTheme.typography.titleLarge)
+                }
+                val escala = maxOf(moneda.ingresos.abs(), moneda.gastos.abs())
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TarjetaQori(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.ui_ingresos), color = tema.primary, style = MaterialTheme.typography.labelLarge)
+                        Text(formatoImporte.format(moneda.ingresos), style = MaterialTheme.typography.titleMedium)
+                        if (escala.signum() > 0) ProgresoQori(moneda.ingresos.toFloat() / escala.toFloat())
+                    }
+                    TarjetaQori(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.ui_gastos), color = tema.error, style = MaterialTheme.typography.labelLarge)
+                        Text(formatoImporte.format(moneda.gastos), style = MaterialTheme.typography.titleMedium)
+                        if (escala.signum() > 0) ProgresoQori(moneda.gastos.toFloat() / escala.toFloat(), tema.error)
+                    }
+                }
+            }
+            if (datos.all { it.movimientos == 0L }) {
+                EstadoVacioQori(stringResource(R.string.indicator_empty), R.drawable.ic_qori_nav_movimientos)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun SaldosInicio(token: String, modelo: BalancesViewModel) {
+    val tema = MaterialTheme.colorScheme
+    val idioma = LocalResources.current.configuration.locales[0]
+    val formato = remember(idioma) {
+        NumberFormat.getNumberInstance(idioma).apply {
+            minimumFractionDigits = 2
+            maximumFractionDigits = 2
+        }
+    }
+    LaunchedEffect(token, modelo) { modelo.cargarSaldos(token) }
+    DisposableEffect(modelo) { onDispose { modelo.limpiarConsulta() } }
+    Card(
+        Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge,
+        colors = CardDefaults.cardColors(containerColor = tema.primary, contentColor = tema.onPrimary)
+    ) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.ui_saldo_disponible), style = MaterialTheme.typography.titleMedium)
+            val totales = modelo.balances?.totals
+            when {
+                modelo.error.isNotBlank() -> {
+                    Text(mensajeQori(modelo.error))
+                    Button(
+                        onClick = { modelo.cargarSaldos(token) },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = tema.onPrimary, contentColor = tema.primary
+                        )
+                    ) { Text(stringResource(R.string.common_retry)) }
+                }
+                totales == null -> CircularProgressIndicator(color = tema.onPrimary)
+                totales.isEmpty() -> Text(stringResource(R.string.ui_todavia_no_tienes_cuentas))
+                else -> totales.forEach { total ->
+                    val importe = total.availableBalance.toBigDecimalOrNull()
+                    if (importe != null) {
+                        Text("${formato.format(importe)} ${total.currency}",
+                            style = MaterialTheme.typography.headlineSmall)
                     }
                 }
             }

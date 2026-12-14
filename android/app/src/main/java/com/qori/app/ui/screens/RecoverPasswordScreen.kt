@@ -1,5 +1,8 @@
 package com.qori.app.ui.screens
 
+import com.qori.app.ui.IconoQori
+import com.qori.app.ui.TituloQori
+import com.qori.app.ui.TarjetaQori
 import com.qori.app.ui.mensajeQori
 import androidx.compose.ui.res.stringResource
 import com.qori.app.R
@@ -67,10 +70,12 @@ fun RecoverPasswordScreen(
             .verticalScroll(rememberScrollState()).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(stringResource(R.string.ui_recuperar_contrasena), style = MaterialTheme.typography.headlineSmall)
-        Spacer(Modifier.height(8.dp))
-        Text(stringResource(if (paso == 3) R.string.recovery_new_password else R.string.recovery_link_help))
-        Spacer(Modifier.height(24.dp))
+        TarjetaQori(color = MaterialTheme.colorScheme.primaryContainer) {
+            IconoQori(R.drawable.ic_qori_nav_inicio)
+            TituloQori(stringResource(R.string.ui_recuperar_contrasena),
+                stringResource(if (paso == 3) R.string.recovery_new_password else R.string.recovery_link_help))
+        }
+        Spacer(Modifier.height(16.dp))
 
         if (paso == 1) {
             OutlinedTextField(

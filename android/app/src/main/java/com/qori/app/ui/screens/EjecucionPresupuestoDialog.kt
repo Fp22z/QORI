@@ -1,5 +1,6 @@
 package com.qori.app.ui.screens
 
+import com.qori.app.ui.ProgresoQori
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.AlertDialog
@@ -78,6 +79,13 @@ internal fun EjecucionPresupuestoDialog(
                             else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(stringResource(R.string.budget_execution_percent, formatoPorcentaje.format(ejecucion.porcentaje)))
+                        val porcentaje = ejecucion.porcentaje.toFloat()
+                        val color = when {
+                            porcentaje >= 100f -> MaterialTheme.colorScheme.error
+                            porcentaje >= 80f -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        }
+                        ProgresoQori(porcentaje / 100f, color)
                     }
                 }
             }

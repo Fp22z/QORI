@@ -1,5 +1,11 @@
 package com.qori.app.ui.screens
 
+import com.qori.app.ui.IconoQori
+import com.qori.app.ui.TituloQori
+import com.qori.app.ui.AccesoQori
+import com.qori.app.ui.EspacioPantalla
+import com.qori.app.ui.EspacioBloque
+import com.qori.app.ui.TarjetaQori
 import com.qori.app.ui.mensajeQori
 import androidx.compose.ui.res.stringResource
 import androidx.activity.compose.BackHandler
@@ -76,15 +82,20 @@ internal fun PlanificarScreen(
 ) {
     Column(
         modifier = Modifier.fillMaxSize().safeDrawingPadding()
-            .verticalScroll(rememberScrollState()).padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .verticalScroll(rememberScrollState()).padding(EspacioPantalla),
+        verticalArrangement = Arrangement.spacedBy(EspacioBloque)
     ) {
-        Text(stringResource(R.string.ui_planificar), style = MaterialTheme.typography.headlineSmall)
-        Button(onClick = onPresupuestos) { Text(stringResource(R.string.ui_presupuestos)) }
-        Button(onClick = onMetas) { Text(stringResource(R.string.goals_title)) }
-        Button(onClick = onAgenda) { Text(stringResource(R.string.agenda_titulo)) }
-        Button(onClick = onAlertas) { Text(stringResource(R.string.alertas_titulo)) }
-        Button(onClick = onReportes) { Text(stringResource(R.string.reportes_titulo)) }
+        TituloQori(stringResource(R.string.ui_planificar), stringResource(R.string.qori_plan_overview))
+        AccesoQori(stringResource(R.string.ui_presupuestos), R.drawable.ic_qori_nav_cuentas,
+            onPresupuestos, Modifier.fillMaxWidth(), stringResource(R.string.qori_plan_budget), destacado = true)
+        AccesoQori(stringResource(R.string.goals_title), R.drawable.ic_qori_nav_inicio,
+            onMetas, Modifier.fillMaxWidth(), stringResource(R.string.qori_plan_goals), secundario = true)
+        AccesoQori(stringResource(R.string.agenda_titulo), R.drawable.ic_qori_nav_planificar,
+            onAgenda, Modifier.fillMaxWidth(), stringResource(R.string.qori_plan_agenda))
+        AccesoQori(stringResource(R.string.alertas_titulo), R.drawable.ic_qori_archivo,
+            onAlertas, Modifier.fillMaxWidth(), stringResource(R.string.qori_plan_alerts))
+        AccesoQori(stringResource(R.string.reportes_titulo), R.drawable.ic_qori_nav_movimientos,
+            onReportes, Modifier.fillMaxWidth(), stringResource(R.string.qori_plan_reports))
     }
 }
 
@@ -217,32 +228,34 @@ internal fun PresupuestosScreen(
                 Text(if (archivados) stringResource(R.string.ui_todavia_no_tienes_presupuestos_archivados) else stringResource(R.string.ui_todavia_no_tienes_presupuestos))
             }
             else -> items(presupuestos, key = { it.id }) { presupuesto ->
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(presupuesto.nombreCategoria(), style = MaterialTheme.typography.titleMedium)
-                        Text(nombreMesPresupuesto(YearMonth.parse(presupuesto.inicioMes.take(7)), idioma))
-                        Text(presupuesto.nombreAmbito())
-                        Text(stringResource(R.string.budget_amount_value, formatoImporte.format(presupuesto.limite), presupuesto.moneda))
-                        if (archivados) Text(stringResource(R.string.ui_desactivado))
-                        TextButton(onClick = { presupuestoConsultado = presupuesto }, enabled = !modelo.guardando) {
-                            Text(stringResource(R.string.budget_execution_open))
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (!archivados) {
-                                TextButton(onClick = { onEditar(presupuesto) }, enabled = !modelo.guardando) {
-                                    Text(stringResource(R.string.ui_editar))
-                                }
+                TarjetaQori {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        IconoQori(if (archivados) R.drawable.ic_qori_archivo else R.drawable.ic_qori_nav_cuentas)
+                        Text(presupuesto.nombreCategoria(), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    }
+                    Text(nombreMesPresupuesto(YearMonth.parse(presupuesto.inicioMes.take(7)), idioma))
+                    Text(presupuesto.nombreAmbito())
+                    Text(stringResource(R.string.budget_amount_value, formatoImporte.format(presupuesto.limite), presupuesto.moneda),
+                        style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+                    if (archivados) Text(stringResource(R.string.ui_desactivado))
+                    TextButton(onClick = { presupuestoConsultado = presupuesto }, enabled = !modelo.guardando) {
+                        Text(stringResource(R.string.budget_execution_open))
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (!archivados) {
+                            TextButton(onClick = { onEditar(presupuesto) }, enabled = !modelo.guardando) {
+                                Text(stringResource(R.string.ui_editar))
                             }
-                            TextButton(
-                                onClick = {
-                                    aviso = null
-                                    if (archivados) modelo.limpiarErrorRestauracion()
-                                    else modelo.limpiarErrorDesactivacion()
-                                    porConfirmar = presupuesto
-                                },
-                                enabled = !modelo.guardando
-                            ) { Text(accion) }
                         }
+                        TextButton(
+                            onClick = {
+                                aviso = null
+                                if (archivados) modelo.limpiarErrorRestauracion()
+                                else modelo.limpiarErrorDesactivacion()
+                                porConfirmar = presupuesto
+                            },
+                            enabled = !modelo.guardando
+                        ) { Text(accion) }
                     }
                 }
             }

@@ -1,20 +1,25 @@
 package com.qori.app.ui.screens
 
+import androidx.compose.ui.Alignment
+import com.qori.app.ui.TituloQori
+import com.qori.app.ui.TarjetaQori
+import com.qori.app.ui.ProgresoQori
+import com.qori.app.ui.IconoQori
+import com.qori.app.ui.EstadoVacioQori
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -99,7 +104,7 @@ internal fun MetasScreen(
             TextButton(onClick = volver, enabled = !modelo.guardando) {
                 Text(stringResource(R.string.profile_back))
             }
-            Text(stringResource(R.string.goals_title), style = MaterialTheme.typography.headlineSmall)
+            TituloQori(stringResource(R.string.goals_title))
         }
         item {
             Button(onClick = {
@@ -116,33 +121,35 @@ internal fun MetasScreen(
                 TextButton(onClick = { modelo.cargar(token) }) { Text(stringResource(R.string.common_retry)) }
             }
             lista == null -> item { CircularProgressIndicator() }
-            lista.isEmpty() -> item { Text(stringResource(R.string.goals_empty)) }
+            lista.isEmpty() -> item { EstadoVacioQori(stringResource(R.string.goals_empty), R.drawable.ic_qori_nav_inicio) }
             else -> items(lista, key = { it.id }) { meta ->
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(meta.nombre, style = MaterialTheme.typography.titleMedium)
-                        Text(stringResource(R.string.goals_target_value, formato.format(meta.objetivo), meta.moneda))
-                        // "HU 26 aquí empieza"
-                        val reservado = meta.reservado
-                        val porcentaje = meta.porcentaje
-                        if (reservado != null && porcentaje != null) {
-                            Text(stringResource(R.string.goals_reserved_value, formato.format(reservado), meta.moneda))
-                            Text(stringResource(R.string.goals_progress_value, formato.format(porcentaje)))
-                        }
-                        if (meta.estado == "ACTIVE") {
-                            Button(onClick = {
-                                mostrarGuardado = false
-                                metaParaReserva = meta
-                            }) { Text(stringResource(R.string.goals_reserve)) }
-                        }
-                        if (meta.estado == "ACTIVE" || meta.estado == "PAUSED") {
-                            TextButton(onClick = {
-                                seleccionada = meta
-                                mostrarGuardado = false
-                                modelo.limpiarErrorFormulario()
-                                formularioAbierto = true
-                            }) { Text(stringResource(R.string.goals_edit)) }
-                        }
+                TarjetaQori {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        IconoQori(R.drawable.ic_qori_nav_inicio, secundario = true)
+                        Text(meta.nombre, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    }
+                    Text(stringResource(R.string.goals_target_value, formato.format(meta.objetivo), meta.moneda))
+                    // "HU 26 aquí empieza"
+                    val reservado = meta.reservado
+                    val porcentaje = meta.porcentaje
+                    if (reservado != null && porcentaje != null) {
+                        Text(stringResource(R.string.goals_reserved_value, formato.format(reservado), meta.moneda))
+                        Text(stringResource(R.string.goals_progress_value, formato.format(porcentaje)))
+                        ProgresoQori(porcentaje.toFloat() / 100f, MaterialTheme.colorScheme.secondary)
+                    }
+                    if (meta.estado == "ACTIVE") {
+                        Button(onClick = {
+                            mostrarGuardado = false
+                            metaParaReserva = meta
+                        }) { Text(stringResource(R.string.goals_reserve)) }
+                    }
+                    if (meta.estado == "ACTIVE" || meta.estado == "PAUSED") {
+                        TextButton(onClick = {
+                            seleccionada = meta
+                            mostrarGuardado = false
+                            modelo.limpiarErrorFormulario()
+                            formularioAbierto = true
+                        }) { Text(stringResource(R.string.goals_edit)) }
                     }
                 }
             }
@@ -167,7 +174,7 @@ private fun FormularioMeta(
         onDismissRequest = cerrar,
         title = { Text(stringResource(if (meta == null) R.string.goals_new else R.string.goals_edit)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = nombre,
                     onValueChange = {

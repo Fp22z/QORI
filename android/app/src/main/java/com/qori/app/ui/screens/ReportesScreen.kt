@@ -1,19 +1,24 @@
 package com.qori.app.ui.screens
 
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.imePadding
+import com.qori.app.ui.TituloQori
+import com.qori.app.ui.TarjetaQori
+import com.qori.app.ui.ProgresoQori
+import com.qori.app.ui.EspacioPantalla
+import com.qori.app.ui.EspacioBloque
+import com.qori.app.ui.EstadoVacioQori
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -23,7 +28,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -75,47 +79,49 @@ internal fun ReportesScreen(token: String, modelo: ReportesViewModel, volver: ()
     }
 
     LazyColumn(
-        Modifier.fillMaxSize().padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        Modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(EspacioPantalla),
+        verticalArrangement = Arrangement.spacedBy(EspacioBloque)
     ) {
         item {
             TextButton(onClick = volver) { Text(stringResource(R.string.agenda_volver)) }
-            Text(stringResource(R.string.reportes_titulo), style = MaterialTheme.typography.headlineSmall)
-            OpcionAgenda(
-                stringResource(R.string.reportes_titulo), tipo.ruta,
-                TipoReporte.entries.map { it.ruta to stringResource(it.etiqueta) }, !modelo.ocupado
-            ) { ruta -> tipo = TipoReporte.entries.first { it.ruta == ruta } }
-            OpcionAgenda(
-                stringResource(R.string.reportes_moneda), moneda, listOf("PEN" to "PEN", "USD" to "USD"), !modelo.ocupado
-            ) { moneda = it }
-            if (tipo == TipoReporte.GRUPO) {
+            TituloQori(stringResource(R.string.reportes_titulo))
+            TarjetaQori {
                 OpcionAgenda(
-                    stringResource(R.string.reportes_grupo), grupo, modelo.grupos.map { it.id to it.nombre }, !modelo.ocupado
-                ) { grupo = it }
-                if (modelo.grupos.isEmpty() && !modelo.ocupado) Text(stringResource(R.string.reportes_sin_grupos))
+                    stringResource(R.string.reportes_titulo), tipo.ruta,
+                    TipoReporte.entries.map { it.ruta to stringResource(it.etiqueta) }, !modelo.ocupado
+                ) { ruta -> tipo = TipoReporte.entries.first { it.ruta == ruta } }
+                OpcionAgenda(
+                    stringResource(R.string.reportes_moneda), moneda, listOf("PEN" to "PEN", "USD" to "USD"), !modelo.ocupado
+                ) { moneda = it }
+                if (tipo == TipoReporte.GRUPO) {
+                    OpcionAgenda(
+                        stringResource(R.string.reportes_grupo), grupo, modelo.grupos.map { it.id to it.nombre }, !modelo.ocupado
+                    ) { grupo = it }
+                    if (modelo.grupos.isEmpty() && !modelo.ocupado) Text(stringResource(R.string.reportes_sin_grupos))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = desde, onValueChange = { desde = it }, modifier = Modifier.weight(1f),
+                        singleLine = true, label = { Text(stringResource(R.string.reportes_desde)) }
+                    )
+                    OutlinedTextField(
+                        value = hasta, onValueChange = { hasta = it }, modifier = Modifier.weight(1f),
+                        singleLine = true, label = { Text(stringResource(R.string.reportes_hasta)) }
+                    )
+                }
+                Button(
+                    onClick = { modelo.consultar(token, tipo, desde, hasta, moneda, grupo.takeIf { tipo == TipoReporte.GRUPO }) },
+                    enabled = !modelo.ocupado
+                ) { Text(stringResource(R.string.reportes_consultar)) }
+                if (modelo.ocupado) LinearProgressIndicator(Modifier.fillMaxWidth())
+                modelo.error?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = desde, onValueChange = { desde = it }, modifier = Modifier.weight(1f),
-                    singleLine = true, label = { Text(stringResource(R.string.reportes_desde)) }
-                )
-                OutlinedTextField(
-                    value = hasta, onValueChange = { hasta = it }, modifier = Modifier.weight(1f),
-                    singleLine = true, label = { Text(stringResource(R.string.reportes_hasta)) }
-                )
-            }
-            Button(
-                onClick = { modelo.consultar(token, tipo, desde, hasta, moneda, grupo.takeIf { tipo == TipoReporte.GRUPO }) },
-                enabled = !modelo.ocupado
-            ) { Text(stringResource(R.string.reportes_consultar)) }
-            if (modelo.ocupado) LinearProgressIndicator(Modifier.fillMaxWidth())
-            modelo.error?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
         }
         modelo.resultado?.let { reporte ->
             item {
                 Text(stringResource(reporte.tipo.etiqueta), style = MaterialTheme.typography.titleMedium)
                 Text("${reporte.desde} – ${reporte.hasta} · ${reporte.moneda}")
-                if (reporte.filas.isEmpty()) Text(stringResource(R.string.reportes_sin_datos))
+                if (reporte.filas.isEmpty()) EstadoVacioQori(stringResource(R.string.reportes_sin_datos), R.drawable.ic_qori_nav_movimientos)
                 // "HU 40 aquí empieza"
                 TextButton(onClick = {
                     val titulos = listOf(
@@ -152,35 +158,33 @@ internal fun ReportesScreen(token: String, modelo: ReportesViewModel, volver: ()
 @Composable
 private fun FilaVisible(fila: FilaReporte, barra: Float?) {
     val etiqueta = stringResource(etiquetaReporte(fila.tipo))
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(fila.nombre ?: etiqueta, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                Text("${fila.moneda} ${fila.importe.toPlainString()}")
-            }
-            if (barra != null) {
-                LinearProgressIndicator(progress = { barra.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
-            }
-            if (fila.nombre != null) Text(etiqueta, style = MaterialTheme.typography.labelMedium)
-            fila.fecha?.let { Text(it) }
-            fila.detalle?.let { Text(it) }
-            fila.grupo?.let { Text(it) }
-            fila.pagador?.let { Text(stringResource(R.string.reportes_persona, stringResource(R.string.reportes_pagador), it)) }
-            fila.participante?.let {
-                Text(stringResource(R.string.reportes_persona, stringResource(R.string.reportes_participante), it))
-            }
-            fila.limite?.let {
-                val rotulo = if (fila.tipo == "GOAL") R.string.reportes_objetivo else R.string.reportes_limite
-                Text(stringResource(R.string.reportes_valor, stringResource(rotulo), fila.moneda, it.toPlainString()))
-            }
-            fila.restante?.let {
-                Text(stringResource(R.string.reportes_valor, stringResource(R.string.reportes_restante), fila.moneda, it.toPlainString()))
-            }
-            // "HU 36 aquí empieza"
-            fila.porcentaje?.let {
-                Text(stringResource(R.string.reportes_valor_porcentaje, it.toPlainString()))
-                LinearProgressIndicator(progress = { (it.toFloat() / 100).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
-            }
+    TarjetaQori {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(fila.nombre ?: etiqueta, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+            Text("${fila.moneda} ${fila.importe.toPlainString()}")
+        }
+        if (barra != null) {
+            ProgresoQori(barra, if (fila.tipo == "EXPENSE") MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary)
+        }
+        if (fila.nombre != null) Text(etiqueta, style = MaterialTheme.typography.labelMedium)
+        fila.fecha?.let { Text(it) }
+        fila.detalle?.let { Text(it) }
+        fila.grupo?.let { Text(it) }
+        fila.pagador?.let { Text(stringResource(R.string.reportes_persona, stringResource(R.string.reportes_pagador), it)) }
+        fila.participante?.let {
+            Text(stringResource(R.string.reportes_persona, stringResource(R.string.reportes_participante), it))
+        }
+        fila.limite?.let {
+            val rotulo = if (fila.tipo == "GOAL") R.string.reportes_objetivo else R.string.reportes_limite
+            Text(stringResource(R.string.reportes_valor, stringResource(rotulo), fila.moneda, it.toPlainString()))
+        }
+        fila.restante?.let {
+            Text(stringResource(R.string.reportes_valor, stringResource(R.string.reportes_restante), fila.moneda, it.toPlainString()))
+        }
+        // "HU 36 aquí empieza"
+        fila.porcentaje?.let {
+            Text(stringResource(R.string.reportes_valor_porcentaje, it.toPlainString()))
+            ProgresoQori(it.toFloat() / 100f)
         }
     }
 }

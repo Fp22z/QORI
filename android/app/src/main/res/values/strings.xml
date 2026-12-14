@@ -389,4 +389,18 @@
     <string name="recovery_send_link">Enviar enlace</string>
     <string name="recovery_resend_link">Reenviar enlace</string>
     <string name="recovery_restart">Solicitar otro enlace</string>
+    <string name="qori_greeting">Hola, %1$s</string>
+    <string name="qori_quick_actions">Acciones rápidas</string>
+    <string name="qori_period_net">Resultado del período</string>
+    <string name="qori_login_title">Organiza tus finanzas</string>
+    <string name="qori_login_subtitle">Consulta tus cuentas y planifica tus gastos en un solo lugar.</string>
+    <string name="qori_plan_overview">Organiza lo que vas a gastar, ahorrar y revisar.</string>
+    <string name="qori_plan_budget">Define límites y revisa el consumo.</string>
+    <string name="qori_plan_goals">Consulta el avance de tus ahorros.</string>
+    <string name="qori_plan_agenda">Consulta y revisa movimientos programados.</string>
+    <string name="qori_plan_alerts">Consulta los avisos de presupuesto.</string>
+    <string name="qori_plan_reports">Filtra tus operaciones y exporta el resultado.</string>
+    <string name="qori_filters">Filtros</string>
+    <string name="qori_movement_subtitle">Consulta y organiza tu historial.</string>
+    <string name="qori_account_actions">Gestionar cuenta</string>
 </resources>

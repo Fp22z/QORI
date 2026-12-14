@@ -1,5 +1,8 @@
 package com.qori.app.ui.screens
 
+import com.qori.app.ui.TituloQori
+import com.qori.app.ui.EspacioPantalla
+import com.qori.app.ui.EspacioBloque
 import com.qori.app.ui.mensajeQori
 import androidx.compose.ui.res.stringResource
 import com.qori.app.R
@@ -12,7 +15,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.qori.app.viewmodel.CreateAccountViewModel
 import java.time.LocalDate
@@ -56,13 +58,10 @@ fun CreateAccountScreen(
             .safeDrawingPadding()
             .imePadding()
             .verticalScroll(rememberScrollState())
-            .padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(EspacioPantalla),
+        verticalArrangement = Arrangement.spacedBy(EspacioBloque)
     ) {
-        Text(
-            stringResource(R.string.ui_cuenta_financiera),
-            style = MaterialTheme.typography.headlineSmall
-        )
+        TituloQori(stringResource(R.string.ui_cuenta_financiera))
 
         Text(
             stringResource(R.string.ui_crear_cuenta_virtual),

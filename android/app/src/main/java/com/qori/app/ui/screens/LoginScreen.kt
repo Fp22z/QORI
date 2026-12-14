@@ -1,5 +1,9 @@
 package com.qori.app.ui.screens
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import com.qori.app.ui.TituloQori
+import com.qori.app.ui.IconoQori
 import androidx.compose.ui.res.stringResource
 import com.qori.app.R
 import androidx.compose.foundation.layout.*
@@ -26,22 +30,24 @@ fun LoginScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(24.dp),
-        verticalArrangement = Arrangement.Center,
+            .safeDrawingPadding()
+            .imePadding()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp, vertical = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
 
-        Text(
-            text = "QORI",
-            style = MaterialTheme.typography.headlineLarge
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Text(text = stringResource(R.string.ui_iniciar_sesion))
-
-        Spacer(modifier = Modifier.height(24.dp))
-
+        Surface(
+            Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge,
+            color = MaterialTheme.colorScheme.primaryContainer
+        ) {
+            Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                IconoQori(R.drawable.ic_qori_nav_inicio)
+                Text("QORI", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
+                TituloQori(stringResource(R.string.qori_login_title), stringResource(R.string.qori_login_subtitle))
+            }
+        }
         OutlinedTextField(
             value = correo,
             onValueChange = { correo = it },
@@ -53,7 +59,6 @@ fun LoginScreen(
             modifier = Modifier.fillMaxWidth()
         )
 
-        Spacer(modifier = Modifier.height(16.dp))
 
         OutlinedTextField(
             value = contrasena,
@@ -64,7 +69,12 @@ fun LoginScreen(
             modifier = Modifier.fillMaxWidth()
         )
 
-        Spacer(modifier = Modifier.height(24.dp))
+
+        TextButton(
+            onClick = onOlvideContrasena,
+            modifier = Modifier.align(Alignment.End),
+            enabled = !autenticando
+        ) { Text(stringResource(R.string.ui_olvidaste_tu_contrasena)) }
 
         Button(
             onClick = {
@@ -78,22 +88,11 @@ fun LoginScreen(
         }
 
 
-        Spacer(modifier = Modifier.height(16.dp))
 
-        TextButton(
+        OutlinedButton(
             onClick = onRegistrarse,
+            modifier = Modifier.fillMaxWidth(),
             enabled = !autenticando
-        ) {
-            Text(stringResource(R.string.ui_aun_no_tienes_cuenta_registrate))
-        }
-
-        // HU11 - Recuperar contraseña
-        TextButton(
-            onClick = onOlvideContrasena,
-            enabled = !autenticando
-        ) {
-            Text(stringResource(R.string.ui_olvidaste_tu_contrasena))
-        }
-
+        ) { Text(stringResource(R.string.ui_aun_no_tienes_cuenta_registrate)) }
     }
 }

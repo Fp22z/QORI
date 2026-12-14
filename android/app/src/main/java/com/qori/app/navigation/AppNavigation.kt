@@ -1,6 +1,5 @@
 package com.qori.app.navigation
 
-import androidx.compose.ui.res.stringResource
 import com.qori.app.R
 import com.qori.app.repository.AgendaRepository
 import com.qori.app.repository.AlertasRepository
@@ -76,6 +75,7 @@ import com.qori.app.ui.screens.MetasScreen
 import com.qori.app.ui.screens.PresupuestosScreen
 import com.qori.app.ui.screens.CrearPresupuestoScreen
 import com.qori.app.ui.screens.IndicadoresDashboard
+import com.qori.app.ui.screens.SaldosInicio
 import com.qori.app.ui.screens.IncomeScreen
 import com.qori.app.ui.screens.LoginScreen
 import com.qori.app.ui.screens.MovimientosScreen
@@ -458,7 +458,8 @@ private fun PantallasPrivadas(
                             onSaved = { nombre, idioma ->
                                 authViewModel.actualizarPerfil(generacion, nombre, idioma)
                             },
-                            profileViewModel = viewModel { ProfileViewModel(ProfileRepository(apiPrivada)) }
+                            profileViewModel = viewModel { ProfileViewModel(ProfileRepository(apiPrivada)) },
+                            onCerrarSesion = { authViewModel.cerrarSesion(generacion) }
                         )
 
                         Pantalla.MOVIMIENTOS -> MovimientosScreen(
@@ -623,6 +624,10 @@ private fun PantallasPrivadas(
                                 val dashboard: DashboardViewModel = viewModel {
                                     DashboardViewModel(IndicadoresRepository(apiPrivada))
                                 }
+                                val saldos: BalancesViewModel = viewModel(key = "saldosInicio") {
+                                    BalancesViewModel(BalancesRepository(apiPrivada))
+                                }
+                                SaldosInicio(token, saldos)
                                 IndicadoresDashboard(token, dashboard)
                             }
                         )

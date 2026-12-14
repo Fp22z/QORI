@@ -1,5 +1,9 @@
 package com.qori.app.ui.screens
 
+import androidx.compose.foundation.layout.imePadding
+import com.qori.app.ui.IconoQori
+import com.qori.app.ui.TituloQori
+import com.qori.app.ui.TarjetaQori
 import com.qori.app.ui.mensajeQori
 import com.qori.app.ui.LocalMensajesQori
 import androidx.compose.ui.res.stringResource
@@ -60,17 +64,17 @@ fun RegistroScreen(
         modifier = Modifier
             .fillMaxSize()
             .safeDrawingPadding()
+            .imePadding()
             .verticalScroll(rememberScrollState())
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
 
-        Text(
-            text = stringResource(R.string.ui_crear_cuenta_en_qori),
-            style = MaterialTheme.typography.headlineMedium
-        )
-
-        Text(stringResource(R.string.ui_completa_tus_datos_para_registrarte))
+        TarjetaQori(color = MaterialTheme.colorScheme.primaryContainer) {
+            IconoQori(R.drawable.ic_qori_nav_inicio)
+            TituloQori(stringResource(R.string.ui_crear_cuenta_en_qori),
+                stringResource(R.string.ui_completa_tus_datos_para_registrarte))
+        }
 
         OutlinedTextField(
             value = nombre,

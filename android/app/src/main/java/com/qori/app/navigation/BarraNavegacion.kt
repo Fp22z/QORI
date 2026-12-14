@@ -1,5 +1,9 @@
 package com.qori.app.navigation
 
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -26,14 +30,23 @@ internal fun BarraNavegacion(
     habilitada: Boolean,
     onSeleccionar: (Pantalla) -> Unit
 ) {
-    NavigationBar {
+    val tema = MaterialTheme.colorScheme
+    NavigationBar(containerColor = tema.surface, tonalElevation = 0.dp) {
         secciones.forEach { seccion ->
             NavigationBarItem(
                 selected = pantalla == seccion.pantalla,
                 enabled = habilitada,
                 onClick = { onSeleccionar(seccion.pantalla) },
                 icon = { Icon(painterResource(seccion.icono), contentDescription = null) },
-                label = { Text(stringResource(seccion.nombre)) }
+                label = {
+                    Text(stringResource(seccion.nombre), textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.labelSmall, softWrap = true)
+                },
+                colors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = tema.onPrimaryContainer, selectedTextColor = tema.primary,
+                    indicatorColor = tema.primaryContainer,
+                    unselectedIconColor = tema.onSurfaceVariant, unselectedTextColor = tema.onSurfaceVariant
+                )
             )
         }
     }

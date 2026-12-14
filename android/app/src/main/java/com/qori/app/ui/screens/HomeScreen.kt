@@ -1,5 +1,9 @@
 package com.qori.app.ui.screens
 
+import com.qori.app.ui.AccesoQori
+import com.qori.app.ui.TituloQori
+import com.qori.app.ui.EspacioPantalla
+import com.qori.app.ui.EspacioBloque
 import androidx.compose.ui.res.stringResource
 import com.qori.app.R
 
@@ -11,7 +15,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.safeDrawingPadding
 
@@ -35,7 +38,8 @@ fun HomeScreen(
             .fillMaxSize()
             .safeDrawingPadding()
             .verticalScroll(rememberScrollState())
-            .padding(24.dp)
+            .padding(EspacioPantalla),
+        verticalArrangement = Arrangement.spacedBy(EspacioBloque)
     ) {
 
         Row(
@@ -43,11 +47,10 @@ fun HomeScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = "QORI",
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold
-            )
+            Column(Modifier.weight(1f).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("QORI", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                TituloQori(stringResource(R.string.qori_greeting, nombre), correo)
+            }
 
             Box {
                 Button(
@@ -89,33 +92,13 @@ fun HomeScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(40.dp))
-
-        Text(
-            text = stringResource(R.string.home_welcome),
-            style = MaterialTheme.typography.headlineSmall
-        )
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        Text(
-            text = stringResource(R.string.home_details),
-            fontWeight = FontWeight.Bold
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Text(text = stringResource(R.string.home_name, nombre))
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Text(text = stringResource(R.string.home_email, correo))
-        Spacer(modifier = Modifier.height(24.dp))
-        Button(onClick = onOpenAccounts, enabled = accionesHabilitadas) { Text(stringResource(R.string.home_accounts)) }
-        Spacer(modifier = Modifier.height(8.dp))
-        Button(onClick = onOpenExpense, enabled = accionesHabilitadas) { Text(stringResource(R.string.home_expense)) }
-        Spacer(modifier = Modifier.height(8.dp))
-        OutlinedButton(onClick = onOpenBalances, enabled = accionesHabilitadas) { Text(stringResource(R.string.home_balances)) }
         indicadores()
+        Text(stringResource(R.string.qori_quick_actions), style = MaterialTheme.typography.titleLarge)
+        AccesoQori(stringResource(R.string.home_accounts), R.drawable.ic_qori_nav_cuentas,
+            onOpenAccounts, enabled = accionesHabilitadas)
+        AccesoQori(stringResource(R.string.home_expense), R.drawable.ic_qori_nav_movimientos,
+            onOpenExpense, enabled = accionesHabilitadas)
+        AccesoQori(stringResource(R.string.home_balances), R.drawable.ic_qori_nav_inicio,
+            onOpenBalances, enabled = accionesHabilitadas)
     }
 }
