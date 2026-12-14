@@ -1,10 +1,12 @@
 package com.qori.app
 
+import android.content.res.Configuration
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -22,6 +24,7 @@ import androidx.test.espresso.Espresso.pressBack
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.qori.app.data.model.PresupuestoResponse
 import com.qori.app.data.remote.ApiService
+import com.qori.app.navigation.ContextoLocalizadoQori
 import com.qori.app.repository.PresupuestosRepository
 import com.qori.app.ui.screens.CrearPresupuestoScreen
 import com.qori.app.ui.screens.PresupuestosScreen
@@ -41,6 +44,7 @@ import retrofit2.converter.gson.GsonConverterFactory
 import java.math.BigDecimal
 import java.time.YearMonth
 import java.time.ZoneId
+import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -216,16 +220,25 @@ class PresupuestosScreenTest {
             .addConverterFactory(GsonConverterFactory.create()).build().create(ApiService::class.java)
         val modelo = PresupuestosViewModel(PresupuestosRepository(api))
         compose.setContent {
-            MaterialTheme {
-                if (listado) {
-                    var archivados by remember { mutableStateOf(false) }
-                    PresupuestosScreen(
-                        token = "Bearer prueba", modelo = modelo, archivados = archivados,
-                        onBack = { archivados = false }, onArchivados = { archivados = true }
-                    )
-                } else {
-                    CrearPresupuestoScreen("Bearer prueba", modelo, { vuelven.incrementAndGet() },
-                        { guardados.incrementAndGet() }, presupuesto)
+            val actividad = LocalContext.current
+            val localizado = remember(actividad) {
+                val configuracion = Configuration(actividad.resources.configuration).apply {
+                    setLocale(Locale.forLanguageTag("es-PE"))
+                }
+                actividad.createConfigurationContext(configuracion)
+            }
+            ContextoLocalizadoQori(localizado) {
+                MaterialTheme {
+                    if (listado) {
+                        var archivados by remember { mutableStateOf(false) }
+                        PresupuestosScreen(
+                            token = "Bearer prueba", modelo = modelo, archivados = archivados,
+                            onBack = { archivados = false }, onArchivados = { archivados = true }
+                        )
+                    } else {
+                        CrearPresupuestoScreen("Bearer prueba", modelo, { vuelven.incrementAndGet() },
+                            { guardados.incrementAndGet() }, presupuesto)
+                    }
                 }
             }
         }

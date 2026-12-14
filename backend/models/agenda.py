@@ -34,6 +34,7 @@ class CalendarioRegistro(BaseModel):
     descripcion: str | None
     cuenta: str
     categoria: str | None
+    fecha_programada: date | None = None
 
 
 class ProgramacionCreada(BaseModel):

@@ -49,9 +49,9 @@ class RecuperacionTest(IsolatedAsyncioTestCase):
         contexto.__aenter__.return_value = cliente
         with patch.multiple(recuperacion, SUPABASE_URL="https://example.invalid", SUPABASE_KEY="clave-de-prueba"), \
                 patch.object(recuperacion.httpx, "AsyncClient", return_value=contexto):
-            existe = await recuperacion.solicitar_codigo(recuperacion.SolicitarCodigo(correo="ana@example.invalid"))
-            no_existe = await recuperacion.solicitar_codigo(
-                recuperacion.SolicitarCodigo(correo="nadie@example.invalid")
+            existe = await recuperacion.solicitar_enlace(recuperacion.SolicitarEnlace(desafio='a' * 43, correo="ana@example.invalid"))
+            no_existe = await recuperacion.solicitar_enlace(
+                recuperacion.SolicitarEnlace(desafio='a' * 43, correo="nadie@example.invalid")
             )
         self.assertEqual(existe, no_existe)
         self.assertEqual(existe["estado"], "OK")

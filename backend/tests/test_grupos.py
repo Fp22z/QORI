@@ -7,7 +7,7 @@ from uuid import UUID
 from pydantic import ValidationError
 
 from models.grupos import CrearGrupo, RecibirLiquidacion, RegistrarGastoGrupo, RegistrarLiquidacion
-from services import grupos, grupos_deudas
+from services import grupos, grupos_deudas, grupos_gastos, reportes
 from services.errores import MovimientoRechazado
 from services.grupos_gastos import calcular_cuotas
 from soporte_unitario import escalar, fila, lista_sql
@@ -77,6 +77,31 @@ class GruposTest(TestCase):
                 modo="MANUAL", cuotas=[{"participante_id": DEUDOR, "importe": "99.99"}],
             ))
 
+    def test_hu29_registra_gasto_personal_y_cuotas_una_sola_vez(self):
+        datos = RegistrarGastoGrupo(**self.datos_gasto())
+        conexion = Mock()
+        movimiento, gasto = UUID(int=90), UUID(int=91)
+        conexion.execute.side_effect = [escalar(gasto), None, escalar(gasto)]
+        with patch.multiple(
+            grupos_gastos, acceso_grupo=Mock(return_value={"miembro_id": DEUDOR}),
+            comprobar_miembros=Mock(), cuenta_del_movimiento=Mock(),
+            guardar_movimiento=Mock(return_value=movimiento), auditar_grupo=Mock(),
+            movimiento_previo=Mock(side_effect=[None, movimiento]),
+        ):
+            primera = grupos_gastos.registrar_gasto_grupal(conexion, GRUPO, USUARIO, datos)
+            reintento = grupos_gastos.registrar_gasto_grupal(conexion, GRUPO, USUARIO, datos)
+            grupos_gastos.guardar_movimiento.assert_called_once()
+            args = grupos_gastos.guardar_movimiento.call_args.args
+            self.assertEqual(args[2:6], (CUENTA, CATEGORIA, "EXPENSE", Decimal("100.00")))
+            self.assertEqual(args[8:10], ("GROUP_EXPENSE", f"grupo:gasto:{SOLICITUD}"))
+        self.assertEqual(primera, {"id": gasto})
+        self.assertEqual(reintento, primera)
+        insercion_gasto, insercion_cuotas, consulta_reintento = conexion.execute.call_args_list
+        self.assertEqual(insercion_gasto.args[1]["movimiento"], movimiento)
+        self.assertEqual(insercion_gasto.args[1]["pagador"], DEUDOR)
+        self.assertEqual(sum(cuota["importe"] for cuota in insercion_cuotas.args[1]), Decimal("100.00"))
+        self.assertEqual(consulta_reintento.args[1], {"grupo": GRUPO, "previo": movimiento})
+
     # Verifica que las deudas se agreguen por deudor, acreedor y moneda.
     def test_hu30_calcula_lo_que_debe_y_lo_que_le_deben_por_moneda(self):
         with sqlite3.connect(":memory:") as base:
@@ -108,6 +133,39 @@ class GruposTest(TestCase):
             {"deudor_id": "bruno", "acreedor_id": "ana", "moneda": "PEN", "importe": 25},
             {"deudor_id": "ana", "acreedor_id": "bruno", "moneda": "USD", "importe": 8},
         ])
+
+    def test_hu39_consulta_cuotas_y_liquidaciones_con_el_esquema_anterior(self):
+        with sqlite3.connect(":memory:") as base:
+            self.addCleanup(base.close)
+            base.row_factory = sqlite3.Row
+            base.executescript("""
+                CREATE TABLE group_expenses (id, group_id, paid_by_member_id, personal_transaction_id, created_at, cancelled_at);
+                CREATE TABLE group_expense_splits (id, group_expense_id, member_id, amount);
+                CREATE TABLE group_members (id, group_id, user_id);
+                CREATE TABLE profiles (user_id, display_name);
+                CREATE TABLE transactions (id, account_id, user_id, status, occurred_on, description);
+                CREATE TABLE accounts (id, user_id, currency);
+                CREATE TABLE settlement_allocations (expense_split_id, amount);
+                CREATE TABLE group_settlements (id, group_id, from_member_id, to_member_id, currency, settled_on, amount);
+                INSERT INTO profiles VALUES ('a','Ana'), ('b','Bruno');
+                INSERT INTO group_members VALUES ('ana','viaje','a'), ('bruno','viaje','b');
+                INSERT INTO accounts VALUES ('caja','a','PEN');
+                INSERT INTO transactions VALUES ('t1','caja','a','CONFIRMED','2026-12-01','Almuerzo');
+                INSERT INTO group_expenses VALUES ('g1','viaje','ana','t1','2026-12-01',NULL);
+                INSERT INTO group_expense_splits VALUES ('s1','g1','bruno',35);
+                INSERT INTO settlement_allocations VALUES ('s1',10);
+                INSERT INTO group_settlements VALUES ('p1','viaje','bruno','ana','PEN','2026-12-02',10);
+            """)
+            conexion = Mock()
+            conexion.execute.side_effect = lambda sql, datos: lista_sql([
+                dict(registro) for registro in base.execute(str(sql).replace("qori.", ""), datos)
+            ])
+            with patch.object(reportes, "acceso_grupo", return_value={"nombre": "Viaje"}):
+                cuota, pago = reportes.grupo(conexion, USUARIO, "viaje", "2026-12-01", "2026-12-31", "PEN")
+        self.assertEqual((cuota["tipo"], cuota["pagador"], cuota["nombre"], cuota["importe"], cuota["restante"]),
+                         ("SHARE", "Ana", "Almuerzo", 35, 25))
+        self.assertEqual((pago["tipo"], pago["pagador"], pago["participante"], pago["importe"]),
+                         ("SETTLEMENT", "Bruno", "Ana", 10))
 
     # Construye los datos de una liquidación con moneda e importe fijos.
     def datos_liquidacion(self):

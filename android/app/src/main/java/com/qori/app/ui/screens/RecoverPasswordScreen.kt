@@ -3,6 +3,7 @@ package com.qori.app.ui.screens
 import com.qori.app.ui.mensajeQori
 import androidx.compose.ui.res.stringResource
 import com.qori.app.R
+import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -19,11 +20,14 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.qori.app.viewmodel.RecoveryViewModel
 
 // HU11 - Recuperar contraseña
-// Paso 1: correo → Supabase envía un código. Paso 2: código + nueva contraseña.
+// Supabase envía un enlace; el código PKCE vuelve a QORI al abrirlo.
 // onListo regresa al inicio de sesión para entrar con la nueva contraseña.
 // Compone la pantalla de recuperación de contraseña con el estado disponible y conecta las acciones del usuario.
 @Composable
-fun RecoverPasswordScreen(onBack: () -> Unit, onListo: () -> Unit) {
+fun RecoverPasswordScreen(
+    onBack: () -> Unit, onListo: () -> Unit,
+    enlace: Uri? = null, consumirEnlace: () -> Unit = {}
+) {
     val recoveryViewModel: RecoveryViewModel = viewModel()
     val paso = recoveryViewModel.paso
     val cargando = recoveryViewModel.cargando
@@ -32,15 +36,20 @@ fun RecoverPasswordScreen(onBack: () -> Unit, onListo: () -> Unit) {
     val restablecida = recoveryViewModel.restablecida
 
     var correo by remember { mutableStateOf("") }
-    var codigo by remember { mutableStateOf("") }
     var nueva by remember { mutableStateOf("") }
     var confirmar by remember { mutableStateOf("") }
 
     BackHandler { if (!cargando) onBack() }
 
+    LaunchedEffect(enlace) {
+        if (enlace != null) {
+            recoveryViewModel.recibirEnlace(enlace)
+            consumirEnlace()
+        }
+    }
+
     LaunchedEffect(restablecida) {
         if (restablecida) {
-            codigo = ""
             nueva = ""
             confirmar = ""
             onListo()
@@ -60,8 +69,7 @@ fun RecoverPasswordScreen(onBack: () -> Unit, onListo: () -> Unit) {
     ) {
         Text(stringResource(R.string.ui_recuperar_contrasena), style = MaterialTheme.typography.headlineSmall)
         Spacer(Modifier.height(8.dp))
-        Text(if (paso == 1) stringResource(R.string.ui_paso_1_de_2_te_enviaremos_un_codigo_a_tu_correo)
-             else stringResource(R.string.ui_paso_2_de_2_escribe_el_codigo_y_tu_nueva_contras))
+        Text(stringResource(if (paso == 3) R.string.recovery_new_password else R.string.recovery_link_help))
         Spacer(Modifier.height(24.dp))
 
         if (paso == 1) {
@@ -74,21 +82,9 @@ fun RecoverPasswordScreen(onBack: () -> Unit, onListo: () -> Unit) {
                 enabled = !cargando,
                 modifier = Modifier.fillMaxWidth()
             )
+        } else if (paso == 2) {
+            Text(mensajeQori(aviso))
         } else {
-            if (aviso.isNotEmpty()) {
-                Text(mensajeQori(aviso), style = MaterialTheme.typography.bodySmall)
-                Spacer(Modifier.height(12.dp))
-            }
-            OutlinedTextField(
-                value = codigo,
-                onValueChange = { codigo = it.filter { c -> c.isDigit() }.take(10) },
-                label = { Text(stringResource(R.string.ui_codigo)) },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                singleLine = true,
-                enabled = !cargando,
-                modifier = Modifier.fillMaxWidth()
-            )
-            Spacer(Modifier.height(12.dp))
             OutlinedTextField(
                 value = nueva,
                 onValueChange = { nueva = it },
@@ -117,23 +113,28 @@ fun RecoverPasswordScreen(onBack: () -> Unit, onListo: () -> Unit) {
         Spacer(Modifier.height(24.dp))
         Button(
             onClick = {
-                if (paso == 1) {
-                    recoveryViewModel.solicitarCodigo(correo)
-                } else {
-                    recoveryViewModel.restablecerContrasena(codigo, nueva, confirmar)
+                when (paso) {
+                    1 -> recoveryViewModel.solicitarEnlace(correo)
+                    2 -> recoveryViewModel.reenviarEnlace()
+                    else -> recoveryViewModel.restablecerContrasena(nueva, confirmar)
                 }
             },
             enabled = !cargando,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text(when {
-                cargando -> stringResource(R.string.ui_enviando)
-                paso == 1 -> stringResource(R.string.ui_enviar_codigo)
-                else -> stringResource(R.string.ui_cambiar_contrasena)
-            })
+            Text(stringResource(when {
+                cargando -> R.string.ui_enviando
+                paso == 1 -> R.string.recovery_send_link
+                paso == 2 -> R.string.recovery_resend_link
+                else -> R.string.ui_cambiar_contrasena
+            }))
         }
-        if (paso == 2) {
-            TextButton(onClick = { recoveryViewModel.reenviarCodigo() }, enabled = !cargando) { Text(stringResource(R.string.ui_reenviar_codigo)) }
+        if (paso != 1) {
+            TextButton(onClick = {
+                nueva = ""
+                confirmar = ""
+                recoveryViewModel.reiniciar()
+            }, enabled = !cargando) { Text(stringResource(R.string.recovery_restart)) }
         }
         TextButton(onClick = onBack, enabled = !cargando) { Text(stringResource(R.string.ui_volver_al_inicio_de_sesion)) }
     }

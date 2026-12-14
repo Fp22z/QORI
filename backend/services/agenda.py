@@ -110,8 +110,8 @@ def revisar(conexion, usuario, ocurrencia, confirmar):
 
     movimiento = None
     if confirmar:
-        fecha = datos["scheduled_for"]
-        if fecha > hoy_lima():
+        fecha = hoy_lima()
+        if datos["scheduled_for"] > fecha:
             raise MovimientoRechazado(422, {"code": "OCURRENCIA_AUN_NO_VENCE"})
         cuenta = datos["account_id"]
         categoria = datos["category_id"]
@@ -136,21 +136,22 @@ def calendario(conexion, usuario, desde, hasta):
     return list(conexion.execute(text("""
         SELECT t.id, t.occurred_on AS fecha, 'CONFIRMED' AS estado, t.type AS tipo,
                t.amount AS importe, a.currency AS moneda, t.description AS descripcion,
-               a.name AS cuenta, c.name AS categoria
+               a.name AS cuenta, c.name AS categoria, o.scheduled_for AS fecha_programada
         FROM qori.transactions t
+        LEFT JOIN qori.recurring_occurrences o ON o.transaction_id = t.id
         JOIN qori.accounts a ON a.id = t.account_id AND a.user_id = t.user_id
         JOIN qori.categories c ON c.id = t.category_id
         WHERE t.user_id = :usuario AND t.status = 'CONFIRMED' AND t.occurred_on BETWEEN :desde AND :hasta
         UNION ALL
         SELECT t.id, t.occurred_on, 'CONFIRMED', 'TRANSFER', t.amount, origen.currency,
-               t.description, origen.name || ' → ' || destino.name, NULL
+               t.description, origen.name || ' → ' || destino.name, NULL, NULL
         FROM qori.internal_transfers t
         JOIN qori.accounts origen ON origen.id = t.from_account_id AND origen.user_id = t.user_id
         JOIN qori.accounts destino ON destino.id = t.to_account_id AND destino.user_id = t.user_id
         WHERE t.user_id = :usuario AND t.status = 'CONFIRMED' AND t.occurred_on BETWEEN :desde AND :hasta
         UNION ALL
         SELECT o.id, o.scheduled_for, o.status, s.operation_type, s.amount, a.currency,
-               s.description, a.name, c.name
+               s.description, a.name, c.name, o.scheduled_for
         FROM qori.recurring_occurrences o
         JOIN qori.recurring_schedules s ON s.id = o.schedule_id
         JOIN qori.accounts a ON a.id = s.account_id AND a.user_id = s.user_id

@@ -17,6 +17,17 @@ HOY = date(2026, 12, 9)
 
 
 class AgendaTest(TestCase):
+    def test_rechaza_nuevas_programaciones_retroactivas_sin_insertar(self):
+        datos = CrearProgramacion(solicitud_id=OCURRENCIA, cuenta_id=CUENTA, categoria_id=CATEGORIA,
+                                  fecha=HOY - timedelta(days=1), tipo="EXPENSE",
+                                  frecuencia="MONTHLY", importe="20.00")
+        conexion = Mock()
+        conexion.execute.return_value.scalar_one_or_none.return_value = None
+        with patch.object(agenda, "hoy_lima", return_value=HOY), self.assertRaises(MovimientoRechazado) as error:
+            agenda.programar(conexion, USUARIO, datos)
+        self.assertEqual(error.exception.detail["code"], "FECHA_AGENDA_INVALIDA")
+        self.assertTrue(all("INSERT" not in str(c.args[0]) for c in conexion.execute.call_args_list))
+
     # Verifica que programar cree una recurrencia sin insertar un movimiento inmediato.
     def test_hu32_programa_sin_crear_un_movimiento(self):
         datos = CrearProgramacion(solicitud_id=OCURRENCIA, cuenta_id=CUENTA, categoria_id=CATEGORIA,
@@ -53,12 +64,12 @@ class AgendaTest(TestCase):
                 CrearProgramacion(solicitud_id=OCURRENCIA, cuenta_id=CUENTA, categoria_id=CATEGORIA,
                                   fecha=HOY, tipo="EXPENSE", frecuencia="WEEKLY", importe=importe)
 
-    # Verifica que confirmar una ocurrencia cree un movimiento con la fecha programada.
+    # Verifica que una ocurrencia vencida use la fecha efectiva de confirmación.
     def test_hu33_confirmar_crea_un_movimiento_efectivo_con_su_fecha(self):
         movimiento = UUID(int=5)
         conexion = Mock()
         conexion.execute.return_value = fila({
-            "status": "PENDING", "scheduled_for": HOY, "account_id": CUENTA, "category_id": CATEGORIA,
+            "status": "PENDING", "scheduled_for": HOY - timedelta(days=2), "account_id": CUENTA, "category_id": CATEGORIA,
             "operation_type": "EXPENSE", "amount": Decimal("10.00"), "description": "Servicio",
         })
         with patch.object(agenda, "hoy_lima", return_value=HOY), \

@@ -16,6 +16,8 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -103,7 +105,7 @@ import com.qori.app.viewmodel.ProfileViewModel
 
 // App navigation para dirigir la navegación según la sesión y el destino solicitado.
 @Composable
-fun AppNavigation() {
+fun AppNavigation(enlaceRecuperacion: android.net.Uri? = null, consumirEnlace: () -> Unit = {}) {
     val contexto = LocalContext.current
     val authViewModel: AuthViewModel = viewModel()
     val preferencias = remember(contexto) {
@@ -134,18 +136,32 @@ fun AppNavigation() {
                 .zip(recursos.getStringArray(R.array.mensajes_qori)).toMap()
         }
     }
-    CompositionLocalProvider(
-        LocalContext provides contextoIdioma,
-        LocalResources provides recursos,
-        LocalMensajesQori provides mensajes
-    ) {
-        NavegacionQori(authViewModel)
+    CompositionLocalProvider(LocalMensajesQori provides mensajes) {
+        ContextoLocalizadoQori(contextoIdioma) {
+            NavegacionQori(authViewModel, enlaceRecuperacion, consumirEnlace)
+        }
     }
+}
+
+@Composable
+internal fun ContextoLocalizadoQori(contexto: android.content.Context, contenido: @Composable () -> Unit) {
+    val registroActividad = LocalActivityResultRegistryOwner.current
+    val contenidoLocalizado: @Composable () -> Unit = {
+        CompositionLocalProvider(
+            LocalContext provides contexto,
+            LocalResources provides contexto.resources,
+            content = contenido
+        )
+    }
+    if (registroActividad == null) contenidoLocalizado()
+    else CompositionLocalProvider(LocalActivityResultRegistryOwner provides registroActividad, content = contenidoLocalizado)
 }
 
 // Navegacion qori para dirigir la navegación según la sesión y el destino solicitado.
 @Composable
-private fun NavegacionQori(authViewModel: AuthViewModel) {
+private fun NavegacionQori(
+    authViewModel: AuthViewModel, enlaceRecuperacion: android.net.Uri?, consumirEnlace: () -> Unit
+) {
     val contexto = LocalContext.current
     val recursos = LocalResources.current
     val mensajes = LocalMensajesQori.current
@@ -168,6 +184,12 @@ private fun NavegacionQori(authViewModel: AuthViewModel) {
         }
     }
 
+    LaunchedEffect(enlaceRecuperacion, sesion) {
+        if (enlaceRecuperacion != null) {
+            if (sesion == null) pantallaActual.value = Pantalla.RECUPERACION else consumirEnlace()
+        }
+    }
+
     if (sesion == null) {
         when (pantallaActual.value) {
             Pantalla.REGISTRO -> {
@@ -177,6 +199,7 @@ private fun NavegacionQori(authViewModel: AuthViewModel) {
             }
 
             Pantalla.RECUPERACION -> RecoverPasswordScreen(
+                enlace = enlaceRecuperacion, consumirEnlace = consumirEnlace,
                 onBack = { pantallaActual.value = Pantalla.LOGIN },
                 onListo = {
                     pantallaActual.value = Pantalla.LOGIN
@@ -276,9 +299,11 @@ private fun PantallasPrivadas(
             val token = "Bearer ${usuario.access_token}"
 
             val pantalla = pantallaActual.value
+            val subvistaPlanificar = pantalla in setOf(Pantalla.PRESUPUESTOS, Pantalla.PRESUPUESTOS_ARCHIVADOS,
+                Pantalla.METAS, Pantalla.AGENDA, Pantalla.ALERTAS, Pantalla.REPORTES)
             val pestana = when {
                 pantalla.esSeccionPrincipal -> pantalla
-                pantalla == Pantalla.PRESUPUESTOS || pantalla == Pantalla.PRESUPUESTOS_ARCHIVADOS -> Pantalla.PLANIFICAR
+                subvistaPlanificar -> Pantalla.PLANIFICAR
                 else -> null
             }
             Scaffold(
@@ -305,6 +330,7 @@ private fun PantallasPrivadas(
                         .fillMaxSize()
                         .padding(espacio)
                         .consumeWindowInsets(espacio)
+                        .then(if (subvistaPlanificar) Modifier.statusBarsPadding() else Modifier)
                 ) {
                     BackHandler(
                         enabled = pantalla == Pantalla.MOVIMIENTOS ||

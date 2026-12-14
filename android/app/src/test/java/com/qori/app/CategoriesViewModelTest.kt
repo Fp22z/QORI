@@ -100,6 +100,28 @@ class CategoriesViewModelTest {
         assertFalse(caso.modelo.ocupado)
     }
 
+    @Test
+    fun restauraArchivadaYRecargaLaListaSinEnviarCambiosParaUnaActiva() = runBlocking {
+        val caso = Escenario(this)
+        caso.cargar()
+        caso.modelo.restaurar(TOKEN, PROPIA)
+        caso.modelo.restaurar(TOKEN, SISTEMA)
+        assertEquals(listOf("GET"), caso.solicitudes.map { it.method() })
+
+        caso.modelo.desactivar(TOKEN, PROPIA)
+        caso.esperar()
+        caso.conflicto = true
+        caso.modelo.restaurar(TOKEN, PROPIA)
+        caso.esperar()
+        assertEquals("ARCHIVED", caso.modelo.categories!!.first { it.id == PROPIA }.status)
+        assertTrue(caso.modelo.errorOperacion.orEmpty().contains("ese nombre y tipo"))
+        caso.conflicto = false
+        caso.modelo.restaurar(TOKEN, PROPIA)
+        caso.esperar()
+        assertEquals("ACTIVE", caso.modelo.categories!!.first { it.id == PROPIA }.status)
+        assertEquals("/categorias/$PROPIA/restaurar", caso.solicitudes[caso.solicitudes.lastIndex - 1].url().encodedPath())
+    }
+
     private class Escenario(
         private val alcance: CoroutineScope,
         tienePendiente: suspend (String) -> Boolean = { false }
@@ -120,6 +142,10 @@ class CategoriesViewModelTest {
                 solicitud.url().encodedPath().endsWith("/desactivar") -> {
                     archivada = true
                     204 to ""
+                }
+                solicitud.url().encodedPath().endsWith("/restaurar") -> {
+                    archivada = false
+                    200 to propia()
                 }
                 solicitud.method() == "POST" -> 201 to propia()
                 else -> 200 to propia()

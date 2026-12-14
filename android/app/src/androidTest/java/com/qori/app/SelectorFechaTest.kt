@@ -10,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -28,11 +29,15 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.qori.app.data.remote.ApiService
+import com.qori.app.repository.AgendaRepository
 import com.qori.app.repository.ConfirmacionesPendientes
 import com.qori.app.repository.ExpenseRepository
 import com.qori.app.repository.IncomeRepository
 import com.qori.app.ui.screens.ExpenseScreen
 import com.qori.app.ui.screens.IncomeScreen
+import com.qori.app.ui.screens.ProgramacionDialog
+import com.qori.app.navigation.ContextoLocalizadoQori
+import com.qori.app.viewmodel.AgendaViewModel
 import com.qori.app.viewmodel.ConfirmacionAnteriorViewModel
 import com.qori.app.viewmodel.ExpenseViewModel
 import com.qori.app.viewmodel.IncomeViewModel
@@ -52,6 +57,7 @@ import java.nio.file.Files
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicReference
@@ -63,6 +69,42 @@ class SelectorFechaTest {
     @Test fun ingresoMantieneDatosYEnviaLaFechaConfirmada() = probarFormulario(esGasto = false)
 
     @Test fun gastoMantieneDatosYEnviaLaFechaConfirmada() = probarFormulario(esGasto = true)
+
+    @Test fun programacionSeleccionaUnaFechaYSaleSinPerderLosCampos() {
+        val cliente = OkHttpClient.Builder().addInterceptor { cadena ->
+            val peticion = cadena.request()
+            Response.Builder().request(peticion).protocol(Protocol.HTTP_1_1).code(200).message("Prueba local")
+                .body(ResponseBody.create(MediaType.get("application/json"), "[]")).build()
+        }.build()
+        val api = Retrofit.Builder().baseUrl("https://qori.invalid/").client(cliente)
+            .addConverterFactory(GsonConverterFactory.create()).build().create(ApiService::class.java)
+        val modelo = AgendaViewModel(AgendaRepository(api))
+        compose.setContent {
+            val actividad = LocalContext.current
+            val localizado = remember(actividad) {
+                val configuracion = Configuration(actividad.resources.configuration).apply {
+                    setLocale(Locale.forLanguageTag("es-PE"))
+                }
+                ContextThemeWrapper(actividad.createConfigurationContext(configuracion), actividad.theme)
+            }
+            ContextoLocalizadoQori(localizado) {
+                MaterialTheme { ProgramacionDialog("Bearer prueba", modelo) {} }
+            }
+        }
+        compose.onNode(hasSetTextAction() and hasText("Importe")).performScrollTo().performTextInput("7.20")
+        val hoy = LocalDate.now(ZoneId.of("America/Lima"))
+        val formato = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(Locale.forLanguageTag("es-PE"))
+        compose.onNodeWithText(hoy.format(formato)).performScrollTo().performClick()
+        cambiarDia(hoy.plusDays(2))
+        onView(withId(android.R.id.button2)).inRoot(isDialog()).perform(click())
+        compose.onNodeWithText(hoy.format(formato)).assertExists()
+        compose.onNodeWithText(hoy.format(formato)).performScrollTo().performClick()
+        cambiarDia(hoy.plusDays(1))
+        onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click())
+        compose.onNodeWithText(hoy.plusDays(1).format(formato)).assertExists()
+        compose.onNodeWithText("7.20").assertExists()
+        compose.onNodeWithText("Programar movimiento").assertExists()
+    }
 
     private fun probarFormulario(esGasto: Boolean) {
         val enviado = AtomicReference<JsonObject>()

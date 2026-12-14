@@ -182,3 +182,30 @@ def archive_category(category_id: UUID, user_id: UUID = Depends(require_user_id)
             """), params)
     except SQLAlchemyError as error:
         raise HTTPException(503, "No se pudo desactivar la categoría. Intenta nuevamente.") from error
+
+
+@router.patch("/categorias/{category_id}/restaurar", response_model=ManagedCategoryResponse)
+def restore_category(category_id: UUID, user_id: UUID = Depends(require_user_id)):
+    params = {"category_id": category_id, "user_id": user_id}
+    try:
+        with engine.begin() as connection:
+            actual = connection.execute(text("""
+                SELECT id, name, type, is_system, status FROM qori.categories
+                WHERE id = :category_id AND user_id = :user_id AND NOT is_system
+                FOR UPDATE
+            """), params).mappings().one_or_none()
+            if actual is None:
+                raise HTTPException(404, "Categoría propia no encontrada.")
+            if actual["status"] == "ACTIVE":
+                return ManagedCategoryResponse(**actual)
+            check_system_category_name(connection, actual["name"], actual["type"])
+            fila = connection.execute(text("""
+                UPDATE qori.categories SET status = 'ACTIVE', archived_at = NULL
+                WHERE id = :category_id AND user_id = :user_id AND NOT is_system
+                RETURNING id, name, is_system, status
+            """), params).mappings().one_or_none()
+            if fila is None:
+                raise HTTPException(404, "Categoría propia no encontrada.")
+            return ManagedCategoryResponse(**fila)
+    except SQLAlchemyError as error:
+        raise category_write_error(error) from error

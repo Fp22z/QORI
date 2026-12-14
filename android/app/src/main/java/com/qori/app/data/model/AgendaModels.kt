@@ -22,5 +22,6 @@ data class RegistroAgenda(
     val moneda: String,
     val descripcion: String?,
     val cuenta: String,
-    val categoria: String?
+    val categoria: String?,
+    val fecha_programada: String? = null
 )

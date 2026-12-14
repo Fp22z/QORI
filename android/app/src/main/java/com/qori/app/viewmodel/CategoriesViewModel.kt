@@ -115,6 +115,11 @@ class CategoriesViewModel(
         }
     }
 
+    fun restaurar(token: String, id: String) {
+        if (ocupado || categories?.any { it.id == id && !it.isSystem && it.status == "ARCHIVED" } != true) return
+        ejecutarCambio(token, "Categoría restaurada.") { repository.restaurar(token, id) }
+    }
+
     // Indica si puede modificar y actualiza el estado visible con el resultado o el error.
     private fun puedeModificar(id: String): Boolean =
         categories?.any { it.id == id && it.esEditable } == true

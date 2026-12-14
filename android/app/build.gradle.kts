@@ -1,6 +1,16 @@
+import java.net.URI
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+}
+
+val recoveryApiUrl = providers.gradleProperty("qoriRecoveryApiUrl").orElse("").get().trim()
+if (recoveryApiUrl.isNotEmpty()) {
+    val uri = URI(recoveryApiUrl)
+    require(uri.scheme == "https" && uri.host != null && uri.userInfo == null &&
+        uri.query == null && uri.fragment == null && recoveryApiUrl.endsWith("/")
+    ) { "qoriRecoveryApiUrl debe ser una URL HTTPS terminada en /." }
 }
 
 android {
@@ -13,6 +23,7 @@ android {
         applicationId = "com.qori.app"
         minSdk = 29
         targetSdk = 37
+        buildConfigField("String", "RECOVERY_API_URL", "\"$recoveryApiUrl\"")
         versionCode = 1
         versionName = "1.0"
 
@@ -33,6 +44,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 

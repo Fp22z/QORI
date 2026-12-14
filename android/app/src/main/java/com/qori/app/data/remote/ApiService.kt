@@ -165,6 +165,11 @@ interface ApiService {
     ): Response<ManagedCategory>
 
     // Define la llamada HTTP para categorias/desactivar y expone la respuesta tipada del servicio.
+    @PATCH("categorias/{category_id}/restaurar")
+    suspend fun restoreCategory(
+        @Header("Authorization") token: String, @Path("category_id") id: String
+    ): Response<ManagedCategory>
+
     @PATCH("categorias/{category_id}/desactivar")
     suspend fun archiveCategory(
         @Header("Authorization") token: String,

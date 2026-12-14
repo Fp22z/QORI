@@ -102,6 +102,21 @@ class AdministrarCategoriasTest(unittest.TestCase):
         with self.sql:
             yield self
 
+    def test_restaura_solo_categoria_propia_y_rechaza_duplicado_activo(self):
+        ruta = f"/categorias/{self.propia}"
+        self.assertEqual(self.cliente.patch(f"{ruta}/desactivar").status_code, 204)
+        self.assertEqual(self.cliente.patch(f"/categorias/{self.ajena}/restaurar").status_code, 404)
+        self.assertEqual(self.cliente.patch(f"/categorias/{self.sistema}/restaurar").status_code, 404)
+        duplicada = self.cliente.post("/categorias", json={"name": " salario ", "type": "INCOME"})
+        self.assertEqual(duplicada.status_code, 201)
+        self.assertEqual(self.cliente.patch(f"{ruta}/restaurar").status_code, 409)
+        self.assertEqual(self.cliente.patch(f"/categorias/{duplicada.json()['id']}/desactivar").status_code, 204)
+        self.assertEqual(self.cliente.patch(f"{ruta}/restaurar").json()["status"], "ACTIVE")
+        self.assertEqual(self.cliente.patch(f"{ruta}/restaurar").status_code, 200)
+        self.assertIsNone(self.sql.execute("SELECT archived_at FROM categories WHERE id = ?",
+                                           (str(self.propia),)).fetchone()[0])
+        self.assertEqual(self.sql.execute("SELECT category_id FROM transactions").fetchone()[0], str(self.propia))
+
     # Adapta SQLAlchemy a SQLite y convierte los resultados al formato esperado.
     def execute(self, sentencia, params=None):
         sql = str(sentencia)

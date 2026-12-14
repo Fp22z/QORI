@@ -321,7 +321,7 @@
     <string name="agenda_mensual">Mensual</string>
     <string name="agenda_anual">Anual</string>
     <string name="agenda_importe">Importe</string>
-    <string name="agenda_fecha">Primera fecha (AAAA-MM-DD)</string>
+    <string name="agenda_fecha">Primera fecha</string>
     <string name="agenda_descripcion">Descripción (opcional)</string>
     <string name="agenda_guardar">Guardar</string>
     <string name="agenda_elegir">Seleccionar</string>
@@ -375,4 +375,18 @@
     <string name="presupuesto_nuevo_resumen">Define un límite mensual para todos tus gastos o para una categoría.</string>
     <string name="agenda_todos_los_dias">Ver todos los días</string>
     <string name="agenda_dia_vacio">No hay movimientos en este día.</string>
+    <string name="agenda_fecha_programada">Fecha programada: %1$s</string>
+    <string name="agenda_fecha_efectiva">Fecha efectiva: %1$s</string>
+    <string name="agenda_fecha_efectiva_confirmar">Si confirmas, se registrará el %1$s.</string>
+    <string name="agenda_pendiente_vencida">Pendiente vencida</string>
+    <string name="category_archived">Archivadas</string>
+    <string name="category_archived_title">Categorías archivadas</string>
+    <string name="category_archived_empty">Todavía no tienes categorías archivadas de este tipo.</string>
+    <string name="category_restore">Restaurar</string>
+    <string name="category_restore_notice">La categoría %1$s volverá a estar disponible para nuevos movimientos.</string>
+    <string name="recovery_link_help">Abre en este dispositivo el enlace que te enviaremos al correo.</string>
+    <string name="recovery_new_password">Escribe y confirma tu nueva contraseña.</string>
+    <string name="recovery_send_link">Enviar enlace</string>
+    <string name="recovery_resend_link">Reenviar enlace</string>
+    <string name="recovery_restart">Solicitar otro enlace</string>
 </resources>

@@ -99,7 +99,7 @@ internal fun AgendaScreen(token: String, modelo: AgendaViewModel, volver: () -> 
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(registro.descripcion?.takeIf { it.isNotBlank() } ?: registro.categoria ?: stringResource(R.string.agenda_transferencia))
                             Text("${registro.moneda} ${registro.importe}")
-                            Text(stringResource(estadoAgenda(registro.estado)))
+                            Text(stringResource(estadoAgenda(registro)))
                         }
                     }
                 }
@@ -130,10 +130,20 @@ private fun DetalleAgendaDialog(
     val vencio = LocalDate.parse(registro.fecha) <= LocalDate.now(ZoneId.of("America/Lima"))
     AlertDialog(
         onDismissRequest = { if (!ocupado) cerrar() },
-        title = { Text(stringResource(estadoAgenda(registro.estado))) },
+        title = { Text(stringResource(estadoAgenda(registro))) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(fecha)
+                val programada = registro.fecha_programada
+                if (programada != null) {
+                    val formato = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+                        .withLocale(LocalResources.current.configuration.locales[0])
+                    Text(stringResource(R.string.agenda_fecha_programada, LocalDate.parse(programada).format(formato)))
+                    if (registro.estado == "CONFIRMED") Text(stringResource(R.string.agenda_fecha_efectiva, fecha))
+                    else if (vencio && pendiente) {
+                        val hoy = LocalDate.now(ZoneId.of("America/Lima")).format(formato)
+                        Text(stringResource(R.string.agenda_fecha_efectiva_confirmar, hoy))
+                    }
+                } else Text(fecha)
                 val tipo = when (registro.tipo) {
                     "INCOME" -> R.string.agenda_ingreso
                     "TRANSFER" -> R.string.agenda_transferencia
@@ -165,8 +175,10 @@ private fun DetalleAgendaDialog(
 }
 
 // Convierte el estado de la agenda en el texto que se presenta al usuario.
-private fun estadoAgenda(estado: String) = when (estado) {
+private fun estadoAgenda(registro: RegistroAgenda) = when (registro.estado) {
     "CONFIRMED" -> R.string.agenda_confirmado
     "SKIPPED" -> R.string.agenda_descartado
+    "PENDING" -> if (LocalDate.parse(registro.fecha) < LocalDate.now(ZoneId.of("America/Lima")))
+        R.string.agenda_pendiente_vencida else R.string.agenda_pendiente
     else -> R.string.agenda_pendiente
 }

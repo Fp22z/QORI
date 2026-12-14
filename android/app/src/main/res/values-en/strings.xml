@@ -320,7 +320,7 @@
     <string name="agenda_mensual">Monthly</string>
     <string name="agenda_anual">Yearly</string>
     <string name="agenda_importe">Amount</string>
-    <string name="agenda_fecha">First date (YYYY-MM-DD)</string>
+    <string name="agenda_fecha">First date</string>
     <string name="agenda_descripcion">Description (optional)</string>
     <string name="agenda_guardar">Save</string>
     <string name="agenda_elegir">Select</string>
@@ -374,4 +374,18 @@
     <string name="presupuesto_nuevo_resumen">Set a monthly limit for all expenses or for one category.</string>
     <string name="agenda_todos_los_dias">Show all days</string>
     <string name="agenda_dia_vacio">There are no transactions on this day.</string>
+    <string name="agenda_fecha_programada">Scheduled date: %1$s</string>
+    <string name="agenda_fecha_efectiva">Effective date: %1$s</string>
+    <string name="agenda_fecha_efectiva_confirmar">If confirmed, this will be recorded on %1$s.</string>
+    <string name="agenda_pendiente_vencida">Overdue</string>
+    <string name="category_archived">Archived</string>
+    <string name="category_archived_title">Archived categories</string>
+    <string name="category_archived_empty">There are no archived categories of this type yet.</string>
+    <string name="category_restore">Restore</string>
+    <string name="category_restore_notice">Category %1$s will be available for new transactions.</string>
+    <string name="recovery_link_help">Open the email link on this device.</string>
+    <string name="recovery_new_password">Enter and confirm your new password.</string>
+    <string name="recovery_send_link">Send link</string>
+    <string name="recovery_resend_link">Resend link</string>
+    <string name="recovery_restart">Request another link</string>
 </resources>

@@ -1,9 +1,3 @@
-# HU11 - Recuperar contraseña
-# Paso 1: el usuario escribe su correo y Supabase Auth le envía un código.
-# Paso 2: escribe el código y su nueva contraseña; FastAPI valida el código con Supabase
-#         y cambia la contraseña. QORI nunca guarda contraseñas en sus tablas.
-# Requisito en Supabase: Authentication → Emails → "Reset Password" debe incluir {{ .Token }}.
-
 import os
 
 import httpx
@@ -18,16 +12,19 @@ router = APIRouter()
 SUPABASE_URL = os.getenv("SUPABASE_URL", "").rstrip("/")
 SUPABASE_KEY = os.getenv("SUPABASE_PUBLISHABLE_KEY", "")
 
-MENSAJE_ENVIO = "Si el correo está registrado, recibirás un código para restablecer tu contraseña."
+REDIRECT_RECUPERACION = "com.qori.app://recuperacion"
+MENSAJE_ENVIO = "Si el correo está registrado, recibirás un enlace para restablecer tu contraseña."
+PKCE = r"^[A-Za-z0-9_-]{43}$"
 
 
-class SolicitarCodigo(BaseModel):
+class SolicitarEnlace(BaseModel):
     correo: str = Field(min_length=3, max_length=254)
+    desafio: str = Field(pattern=PKCE)
 
 
 class RestablecerContrasena(BaseModel):
-    correo: str = Field(min_length=3, max_length=254)
-    codigo: str = Field(min_length=6, max_length=10)
+    codigo: str = Field(min_length=1, max_length=512, pattern=r"^[A-Za-z0-9._~-]+$")
+    verificador: str = Field(pattern=PKCE)
     nueva_contrasena: str = Field(min_length=8, max_length=72)
 
 
@@ -47,7 +44,7 @@ def validar_correo(correo: str) -> str:
 
 # Solicita a Supabase el envío de un código de recuperación sin revelar si existe el correo.
 @router.post("/recuperacion/solicitar")
-async def solicitar_codigo(datos: SolicitarCodigo):
+async def solicitar_enlace(datos: SolicitarEnlace):
     validar_configuracion()
     correo = validar_correo(datos.correo)
     try:
@@ -55,16 +52,15 @@ async def solicitar_codigo(datos: SolicitarCodigo):
             respuesta = await client.post(
                 f"{SUPABASE_URL}/auth/v1/recover",
                 headers={"apikey": SUPABASE_KEY, "Content-Type": "application/json"},
-                json={"email": correo},
+                params={"redirect_to": REDIRECT_RECUPERACION},
+                json={"email": correo, "code_challenge": datos.desafio, "code_challenge_method": "s256"},
             )
     except httpx.RequestError:
         raise HTTPException(502, "No se pudo conectar con Supabase.")
 
-    if respuesta.status_code == 429:
-        raise HTTPException(429, "Demasiados intentos. Intente más tarde.")
     if respuesta.status_code >= 500:
         raise HTTPException(502, "El servicio de autenticación no está disponible.")
-    # Mismo mensaje exista o no el correo, para no revelar qué correos están registrados.
+    # Tampoco se propagan límites por destinatario que podrían revelar su existencia.
     return {"estado": "OK", "mensaje": MENSAJE_ENVIO}
 
 
@@ -72,10 +68,6 @@ async def solicitar_codigo(datos: SolicitarCodigo):
 @router.post("/recuperacion/restablecer")
 async def restablecer_contrasena(datos: RestablecerContrasena):
     validar_configuracion()
-    correo = validar_correo(datos.correo)
-    codigo = datos.codigo.strip()
-    if not codigo.isdigit():
-        raise HTTPException(400, "El código solo tiene números.")
     if not any(c.isdigit() for c in datos.nueva_contrasena) or datos.nueva_contrasena.isalnum():
         raise HTTPException(400, "La contraseña necesita al menos un número y un símbolo.")
 
@@ -83,15 +75,24 @@ async def restablecer_contrasena(datos: RestablecerContrasena):
         async with httpx.AsyncClient(timeout=15.0) as client:
             # 1) Supabase comprueba el código y entrega una sesión temporal de recuperación.
             verificacion = await client.post(
-                f"{SUPABASE_URL}/auth/v1/verify",
+                f"{SUPABASE_URL}/auth/v1/token",
                 headers={"apikey": SUPABASE_KEY, "Content-Type": "application/json"},
-                json={"type": "recovery", "email": correo, "token": codigo},
+                params={"grant_type": "pkce"},
+                json={"auth_code": datos.codigo, "code_verifier": datos.verificador},
             )
             if verificacion.status_code == 429:
                 raise HTTPException(429, "Demasiados intentos. Intente más tarde.")
+            if verificacion.status_code >= 500:
+                raise HTTPException(502, "El servicio de autenticación no está disponible.")
             if verificacion.status_code != 200:
-                raise HTTPException(400, "El código no es válido o ya venció. Solicita uno nuevo.")
-            token = verificacion.json().get("access_token", "")
+                raise HTTPException(400, "El enlace no es válido, venció o ya se utilizó. Solicita uno nuevo.")
+            try:
+                sesion_supabase = verificacion.json()
+                token = sesion_supabase.get("access_token") if isinstance(sesion_supabase, dict) else None
+            except ValueError:
+                token = None
+            if not isinstance(token, str) or not token:
+                raise HTTPException(502, "No se pudo verificar la sesión de recuperación.")
             sesion = {"apikey": SUPABASE_KEY, "Authorization": f"Bearer {token}"}
 
             # 2) Con esa sesión se guarda la nueva contraseña.
@@ -99,7 +100,10 @@ async def restablecer_contrasena(datos: RestablecerContrasena):
                                       json={"password": datos.nueva_contrasena})
 
             # 3) Se cierra la sesión temporal: el usuario entra luego con su nueva contraseña.
-            await client.post(f"{SUPABASE_URL}/auth/v1/logout", headers=sesion)
+            try:
+                await client.post(f"{SUPABASE_URL}/auth/v1/logout", headers=sesion, params={"scope": "local"})
+            except httpx.RequestError:
+                pass
     except httpx.RequestError:
         raise HTTPException(502, "No se pudo conectar con Supabase.")
 

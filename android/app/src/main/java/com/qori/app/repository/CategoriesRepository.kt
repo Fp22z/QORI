@@ -18,6 +18,8 @@ class CategoriesRepository(private val apiService: ApiService) {
     suspend fun renombrar(token: String, id: String, nombre: String) =
         apiService.renameCategory(token, id, RenameCategoryRequest(nombre))
 
+    suspend fun restaurar(token: String, id: String) = apiService.restoreCategory(token, id)
+
     // Desactiva desde el repositorio y procesa la respuesta del servicio.
     suspend fun desactivar(token: String, id: String) = apiService.archiveCategory(token, id)
 }

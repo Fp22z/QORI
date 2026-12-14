@@ -20,6 +20,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -43,7 +44,8 @@ fun CategoriesScreen(
     categoriesViewModel: CategoriesViewModel
 ) {
     val type = categoriesViewModel.type
-    val categories = categoriesViewModel.categories
+    var archivadas by remember { mutableStateOf(false) }
+    val categories = categoriesViewModel.categories?.filter { (it.status == "ARCHIVED") == archivadas }
     val error = categoriesViewModel.error
     val ocupado = categoriesViewModel.ocupado
     val aviso = categoriesViewModel.aviso
@@ -54,7 +56,14 @@ fun CategoriesScreen(
     var nombre by remember { mutableStateOf("") }
     var categoriaParaDesactivar by remember { mutableStateOf<ManagedCategory?>(null) }
 
-    val volver = { if (!categoriesViewModel.ocupado) onBack() }
+    val volver = {
+        if (!categoriesViewModel.ocupado) {
+            if (archivadas) {
+                categoriesViewModel.limpiarMensajes()
+                archivadas = false
+            } else onBack()
+        }
+    }
     BackHandler(onBack = volver)
 
     LaunchedEffect(token) {
@@ -116,16 +125,18 @@ fun CategoriesScreen(
     categoriaParaDesactivar?.let { categoria ->
         AlertDialog(
             onDismissRequest = { categoriaParaDesactivar = null },
-            title = { Text(stringResource(R.string.ui_desactivar_categoria)) },
+            title = { Text(stringResource(if (archivadas) R.string.category_restore else R.string.ui_desactivar_categoria)) },
             text = {
-                Text(stringResource(R.string.category_deactivate_notice, categoria.name) + " " +
-                    stringResource(R.string.ui_se_mantendra_en_el_historial))
+                Text(if (archivadas) stringResource(R.string.category_restore_notice, categoria.name)
+                    else stringResource(R.string.category_deactivate_notice, categoria.name) + " " +
+                        stringResource(R.string.ui_se_mantendra_en_el_historial))
             },
             confirmButton = {
                 TextButton(onClick = {
                     categoriaParaDesactivar = null
-                    categoriesViewModel.desactivar(token, categoria.id)
-                }) { Text(stringResource(R.string.ui_desactivar)) }
+                    if (archivadas) categoriesViewModel.restaurar(token, categoria.id)
+                    else categoriesViewModel.desactivar(token, categoria.id)
+                }) { Text(stringResource(if (archivadas) R.string.category_restore else R.string.ui_desactivar)) }
             },
             dismissButton = {
                 TextButton(onClick = { categoriaParaDesactivar = null }) { Text(stringResource(R.string.ui_cancelar)) }
@@ -140,7 +151,7 @@ fun CategoriesScreen(
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         item { TextButton(onClick = volver, enabled = !ocupado) { Text(stringResource(R.string.profile_back)) } }
-        item { Text(stringResource(R.string.ui_categorias), style = MaterialTheme.typography.headlineSmall) }
+        item { Text(stringResource(if (archivadas) R.string.category_archived_title else R.string.ui_categorias), style = MaterialTheme.typography.headlineSmall) }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(
@@ -157,9 +168,12 @@ fun CategoriesScreen(
                 )
             }
         }
-        item {
-            Button(onClick = { abrirFormulario(null) }, enabled = !ocupado && categories != null) {
-                Text(stringResource(R.string.ui_nueva_categoria))
+        if (!archivadas) item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { abrirFormulario(null) }, enabled = !ocupado && categories != null,
+                    modifier = Modifier.weight(1f)) { Text(stringResource(R.string.ui_nueva_categoria)) }
+                OutlinedButton(onClick = { categoriesViewModel.limpiarMensajes(); archivadas = true },
+                    enabled = !ocupado) { Text(stringResource(R.string.category_archived)) }
             }
         }
         if (aviso != null) item { Text(mensajeQori(aviso)) }
@@ -176,14 +190,20 @@ fun CategoriesScreen(
                 }
             }
             categories == null -> item { CircularProgressIndicator() }
-            categories.isEmpty() -> item { Text(stringResource(R.string.ui_no_hay_categorias_para_este_tipo)) }
+            categories.isEmpty() -> item { Text(stringResource(if (archivadas) R.string.category_archived_empty else R.string.ui_no_hay_categorias_para_este_tipo)) }
             else -> items(categories, key = { it.id }) { categoria ->
                 OutlinedCard(modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(14.dp)) {
                         Text(categoria.name, style = MaterialTheme.typography.titleMedium)
                         when {
                             categoria.isSystem -> Text(stringResource(R.string.ui_del_sistema))
-                            !categoria.esEditable -> Text(stringResource(R.string.ui_desactivada))
+                            archivadas -> {
+                                Text(stringResource(R.string.ui_desactivada))
+                                TextButton(onClick = {
+                                    categoriesViewModel.limpiarMensajes()
+                                    categoriaParaDesactivar = categoria
+                                }, enabled = !ocupado) { Text(stringResource(R.string.category_restore)) }
+                            }
                             else -> {
                                 TextButton(onClick = { abrirFormulario(categoria) }, enabled = !ocupado) {
                                     Text(stringResource(R.string.ui_editar))
