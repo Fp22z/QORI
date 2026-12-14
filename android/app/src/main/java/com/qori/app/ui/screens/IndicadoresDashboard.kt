@@ -1,5 +1,10 @@
 package com.qori.app.ui.screens
 
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Surface
 import com.qori.app.ui.ColoresFiltroQori
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -7,7 +12,6 @@ import androidx.compose.material3.CardDefaults
 import com.qori.app.ui.ProgresoQori
 import com.qori.app.ui.TarjetaQori
 import com.qori.app.ui.EstadoVacioQori
-import com.qori.app.ui.EspacioBloque
 import com.qori.app.ui.mensajeQori
 import androidx.compose.ui.res.stringResource
 import com.qori.app.R
@@ -50,6 +54,7 @@ private val formatoFechaIndicador = DateTimeFormatter.ofPattern("dd/MM/uuuu")
 @Composable
 // "HU 20 aquí empieza"
 // Indicadores dashboard y presenta la información en el componente de interfaz.
+@OptIn(ExperimentalLayoutApi::class)
 internal fun IndicadoresDashboard(token: String, modelo: DashboardViewModel) {
     var menu by remember { mutableStateOf(false) }
     val rango = modelo.rangoConsultado
@@ -65,20 +70,21 @@ internal fun IndicadoresDashboard(token: String, modelo: DashboardViewModel) {
     }
     LaunchedEffect(token) { modelo.actualizar(token) }
 
-    Column(verticalArrangement = Arrangement.spacedBy(EspacioBloque)) {
-        Text(stringResource(R.string.indicator_title), style = MaterialTheme.typography.titleLarge)
-        Box {
-            OutlinedButton(onClick = { menu = true }) { Text(etiquetaPeriodo(modelo.periodo)) }
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                PeriodoDashboard.entries.forEach { periodo ->
-                    DropdownMenuItem(text = { Text(etiquetaPeriodo(periodo)) }, onClick = {
-                        menu = false
-                        modelo.seleccionar(token, periodo)
-                    })
+    TarjetaQori {
+        val tema = MaterialTheme.colorScheme
+        Text(stringResource(R.string.indicator_title), style = MaterialTheme.typography.titleMedium)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Box {
+                OutlinedButton(onClick = { menu = true }) { Text(etiquetaPeriodo(modelo.periodo)) }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    PeriodoDashboard.entries.forEach { periodo ->
+                        DropdownMenuItem(text = { Text(etiquetaPeriodo(periodo)) }, onClick = {
+                            menu = false
+                            modelo.seleccionar(token, periodo)
+                        })
+                    }
                 }
             }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (moneda in listOf("PEN", "USD")) {
                 FilterChip(
                     selected = monedaElegida == moneda,
@@ -108,24 +114,26 @@ internal fun IndicadoresDashboard(token: String, modelo: DashboardViewModel) {
         }
         if (datos != null) {
             datos.forEach { moneda ->
-                val tema = MaterialTheme.colorScheme
-                TarjetaQori(color = tema.surfaceContainerLow) {
-                    Text(stringResource(R.string.qori_period_net), style = MaterialTheme.typography.labelLarge)
-                    Text("${formatoImporte.format(moneda.balance)} ${moneda.moneda}",
-                        style = MaterialTheme.typography.titleLarge)
-                }
                 val escala = maxOf(moneda.ingresos.abs(), moneda.gastos.abs())
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TarjetaQori(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.ui_ingresos), color = tema.primary, style = MaterialTheme.typography.labelLarge)
-                        Text(formatoImporte.format(moneda.ingresos), style = MaterialTheme.typography.titleMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(stringResource(R.string.ui_ingresos), style = MaterialTheme.typography.labelLarge)
+                        Text(formatoImporte.format(moneda.ingresos), style = MaterialTheme.typography.titleMedium,
+                            color = tema.primary)
                         if (escala.signum() > 0) ProgresoQori(moneda.ingresos.toFloat() / escala.toFloat())
                     }
-                    TarjetaQori(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.ui_gastos), color = tema.error, style = MaterialTheme.typography.labelLarge)
-                        Text(formatoImporte.format(moneda.gastos), style = MaterialTheme.typography.titleMedium)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(stringResource(R.string.ui_gastos), style = MaterialTheme.typography.labelLarge)
+                        Text(formatoImporte.format(moneda.gastos), style = MaterialTheme.typography.titleMedium,
+                            color = tema.error)
                         if (escala.signum() > 0) ProgresoQori(moneda.gastos.toFloat() / escala.toFloat(), tema.error)
                     }
+                }
+                HorizontalDivider(color = tema.outlineVariant)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.qori_period_net), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    Text("${formatoImporte.format(moneda.balance)} ${moneda.moneda}",
+                        style = MaterialTheme.typography.titleSmall)
                 }
             }
             if (datos.all { it.movimientos == 0L }) {
@@ -166,11 +174,24 @@ internal fun SaldosInicio(token: String, modelo: BalancesViewModel) {
                 }
                 totales == null -> CircularProgressIndicator(color = tema.onPrimary)
                 totales.isEmpty() -> Text(stringResource(R.string.ui_todavia_no_tienes_cuentas))
-                else -> totales.forEach { total ->
-                    val importe = total.availableBalance.toBigDecimalOrNull()
-                    if (importe != null) {
-                        Text("${formato.format(importe)} ${total.currency}",
-                            style = MaterialTheme.typography.headlineSmall)
+                else -> {
+                    val principal = totales.first()
+                    principal.availableBalance.toBigDecimalOrNull()?.let { importe ->
+                        Text("${formato.format(importe)} ${principal.currency}",
+                            style = MaterialTheme.typography.headlineLarge)
+                    }
+                    for (total in totales.drop(1)) {
+                        total.availableBalance.toBigDecimalOrNull()?.let { importe ->
+                            Surface(
+                                shape = MaterialTheme.shapes.small,
+                                color = tema.onPrimary.copy(alpha = 0.13f),
+                                contentColor = tema.onPrimary
+                            ) {
+                                Text("${formato.format(importe)} ${total.currency}",
+                                    Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                    style = MaterialTheme.typography.labelLarge)
+                            }
+                        }
                     }
                 }
             }

@@ -1,5 +1,13 @@
 package com.qori.app.ui.screens
 
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.material3.Surface
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import com.qori.app.ui.AccionIconoQori
 import com.qori.app.ui.ColoresFiltroQori
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -9,10 +17,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalResources
 import com.qori.app.ui.TituloQori
 import com.qori.app.ui.TarjetaQori
-import com.qori.app.ui.IconoQori
 import com.qori.app.ui.EstadoVacioQori
 import com.qori.app.ui.EspacioPantalla
-import com.qori.app.ui.EspacioBloque
 import com.qori.app.ui.mensajeQori
 import androidx.compose.ui.res.stringResource
 import com.qori.app.R
@@ -23,7 +29,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -64,7 +69,7 @@ internal fun MovimientosScreen(
     onEditar: (String) -> Unit
 ) {
     val tiposHistorial = listOf(
-        null to stringResource(R.string.ui_ingresos_y_gastos), "INCOME" to stringResource(R.string.ui_ingresos),
+        null to stringResource(R.string.qori_all), "INCOME" to stringResource(R.string.ui_ingresos),
         "EXPENSE" to stringResource(R.string.ui_gastos), "TRANSFER" to stringResource(R.string.ui_transferencias)
     )
     val filtros = historialViewModel.filtros
@@ -117,17 +122,21 @@ internal fun MovimientosScreen(
         state = lista,
         modifier = Modifier.fillMaxSize().safeDrawingPadding(),
         contentPadding = PaddingValues(EspacioPantalla),
-        verticalArrangement = Arrangement.spacedBy(EspacioBloque)
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         item {
             TituloQori(stringResource(R.string.ui_movimientos), stringResource(R.string.qori_movement_subtitle))
         }
         item {
-            TarjetaQori {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = onIngreso, enabled = !anulando) { Text(stringResource(R.string.ui_registrar_ingreso)) }
-                    OutlinedButton(onClick = onGasto, enabled = !anulando) { Text(stringResource(R.string.home_expense)) }
-                    OutlinedButton(onClick = onTransferir, enabled = !anulando) { Text(stringResource(R.string.ui_transferir_entre_cuentas)) }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Button(onClick = onIngreso, enabled = !anulando, contentPadding = PaddingValues(horizontal = 12.dp)) {
+                    Text("+ ${stringResource(R.string.ui_ingreso)}")
+                }
+                OutlinedButton(onClick = onGasto, enabled = !anulando, contentPadding = PaddingValues(horizontal = 12.dp)) {
+                    Text("+ ${stringResource(R.string.ui_gasto)}")
+                }
+                OutlinedButton(onClick = onTransferir, enabled = !anulando, contentPadding = PaddingValues(horizontal = 12.dp)) {
+                    Text("⇄ ${stringResource(R.string.ui_transferencia)}")
                 }
             }
         }
@@ -172,8 +181,11 @@ internal fun MovimientosScreen(
             }
         }
         item {
-            TextButton(enabled = !cargando && !anulando, onClick = { historialViewModel.recargar(token) }) {
-                Text(stringResource(R.string.ui_actualizar_historial))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.qori_history), Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleLarge)
+                AccionIconoQori("↻", stringResource(R.string.ui_actualizar_historial),
+                    onClick = { historialViewModel.recargar(token) }, enabled = !cargando && !anulando)
             }
         }
 
@@ -186,7 +198,16 @@ internal fun MovimientosScreen(
         if (!cargando && error == null && historialViewModel.movimientos.isEmpty()) {
             item { EstadoVacioQori(stringResource(R.string.ui_no_hay_movimientos_para_los_filtros_seleccionado), R.drawable.ic_qori_nav_movimientos) }
         }
-        items(historialViewModel.movimientos, key = { it.id }) { movimiento ->
+        val movimientos = historialViewModel.movimientos
+        itemsIndexed(movimientos, key = { _, movimiento -> movimiento.id }) { index, movimiento ->
+            if (movimientos.getOrNull(index - 1)?.occurredOn != movimiento.occurredOn) {
+                Text(
+                    LocalDate.parse(movimiento.occurredOn).format(formatoFecha),
+                    Modifier.padding(start = 4.dp, top = 6.dp, bottom = 6.dp),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             FilaMovimiento(
                 movimiento,
                 habilitado = !anulando && !cargando,
@@ -270,7 +291,6 @@ private fun FilaMovimiento(
         }
     }
     val importe = formatoImporte.format(movimiento.amount)
-    val fecha = LocalDate.parse(movimiento.occurredOn).format(formatoFecha)
     val titulo = movimiento.description?.takeIf { it.isNotBlank() }
         ?: movimiento.category?.takeIf { it.isNotBlank() } ?: tipo
     val tema = MaterialTheme.colorScheme
@@ -279,23 +299,50 @@ private fun FilaMovimiento(
         "EXPENSE" -> tema.error
         else -> tema.secondary
     }
-    TarjetaQori {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconoQori(R.drawable.ic_qori_nav_movimientos, secundario = movimiento.type == "TRANSFER")
-            Column(Modifier.weight(1f)) {
-                Text(titulo, style = MaterialTheme.typography.titleMedium)
-                Text(tipo, style = MaterialTheme.typography.bodySmall, color = tema.onSurfaceVariant)
+    val flecha = when (movimiento.type) {
+        "INCOME" -> "↙"
+        "EXPENSE" -> "↗"
+        else -> "⇄"
+    }
+    val fondo = when (movimiento.type) {
+        "INCOME" -> tema.primaryContainer
+        "EXPENSE" -> tema.errorContainer
+        else -> tema.secondaryContainer
+    }
+    val destino = movimiento.toAccount
+    val cuenta = if (destino == null) movimiento.account.name else "${movimiento.account.name} → ${destino.name}"
+    var menu by remember { mutableStateOf(false) }
+    TarjetaQori(relleno = PaddingValues(horizontal = 10.dp, vertical = 9.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+            Surface(shape = MaterialTheme.shapes.small, color = fondo, contentColor = colorImporte) {
+                Text(flecha, Modifier.padding(horizontal = 9.dp, vertical = 6.dp).clearAndSetSemantics {},
+                    style = MaterialTheme.typography.titleMedium)
             }
-        }
-        Text("$signo$importe ${movimiento.account.currency}", style = MaterialTheme.typography.titleLarge, color = colorImporte)
-        val destino = movimiento.toAccount
-        Text(if (destino == null) "$fecha · ${movimiento.account.name}" else "$fecha · ${movimiento.account.name} → ${destino.name}",
-            style = MaterialTheme.typography.bodySmall, color = tema.onSurfaceVariant)
-        movimiento.category?.takeIf { it.isNotBlank() && it != titulo }?.let { Text(it) }
-        if (movimiento.esAnulado) Text(stringResource(R.string.ui_anulado), color = tema.error)
-        if (movimiento.permiteCambios) {
-            TextButton(onClick = onEditar, enabled = habilitado) { Text(stringResource(R.string.ui_editar_movimiento)) }
-            TextButton(onClick = onAnular, enabled = habilitado) { Text(stringResource(R.string.ui_anular_movimiento)) }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(titulo, style = MaterialTheme.typography.titleSmall)
+                Text(listOfNotNull(tipo, movimiento.category?.takeIf { it.isNotBlank() && it != titulo }, cuenta).joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall, color = tema.onSurfaceVariant)
+                if (movimiento.esAnulado) Text(stringResource(R.string.ui_anulado), color = tema.error,
+                    style = MaterialTheme.typography.labelSmall)
+            }
+            Text("$signo$importe ${movimiento.account.currency}", Modifier.widthIn(max = 100.dp),
+                style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.End, color = colorImporte)
+            if (movimiento.permiteCambios) {
+                Box {
+                    AccionIconoQori("⋮", stringResource(R.string.qori_movement_actions),
+                        onClick = { menu = true }, enabled = habilitado)
+                    DropdownMenu(expanded = menu && habilitado, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(text = { Text(stringResource(R.string.ui_editar_movimiento)) }, onClick = {
+                            menu = false
+                            onEditar()
+                        })
+                        DropdownMenuItem(text = { Text(stringResource(R.string.ui_anular_movimiento)) }, onClick = {
+                            menu = false
+                            onAnular()
+                        })
+                    }
+                }
+            }
         }
     }
 }

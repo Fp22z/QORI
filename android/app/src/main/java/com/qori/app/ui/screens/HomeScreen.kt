@@ -1,6 +1,6 @@
 package com.qori.app.ui.screens
 
-import com.qori.app.ui.AccesoQori
+import com.qori.app.ui.AtajoQori
 import com.qori.app.ui.TituloQori
 import com.qori.app.ui.EspacioPantalla
 import com.qori.app.ui.EspacioBloque
@@ -94,11 +94,13 @@ fun HomeScreen(
 
         indicadores()
         Text(stringResource(R.string.qori_quick_actions), style = MaterialTheme.typography.titleLarge)
-        AccesoQori(stringResource(R.string.home_accounts), R.drawable.ic_qori_nav_cuentas,
-            onOpenAccounts, enabled = accionesHabilitadas)
-        AccesoQori(stringResource(R.string.home_expense), R.drawable.ic_qori_nav_movimientos,
-            onOpenExpense, enabled = accionesHabilitadas)
-        AccesoQori(stringResource(R.string.home_balances), R.drawable.ic_qori_nav_inicio,
-            onOpenBalances, enabled = accionesHabilitadas)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AtajoQori(stringResource(R.string.ui_cuentas), R.drawable.ic_qori_nav_cuentas,
+                onOpenAccounts, Modifier.weight(1f), enabled = accionesHabilitadas)
+            AtajoQori(stringResource(R.string.qori_quick_expense), R.drawable.ic_qori_nav_movimientos,
+                onOpenExpense, Modifier.weight(1f), enabled = accionesHabilitadas)
+            AtajoQori(stringResource(R.string.ui_mis_saldos), R.drawable.ic_qori_nav_inicio,
+                onOpenBalances, Modifier.weight(1f), enabled = accionesHabilitadas)
+        }
     }
 }

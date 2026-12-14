@@ -403,4 +403,12 @@
     <string name="qori_filters">Filtros</string>
     <string name="qori_movement_subtitle">Consulta y organiza tu historial.</string>
     <string name="qori_account_actions">Gestionar cuenta</string>
+    <string name="qori_quick_expense">Nuevo gasto</string>
+    <string name="qori_all">Todos</string>
+    <string name="qori_history">Historial</string>
+    <string name="qori_movement_actions">Acciones del movimiento</string>
+    <string name="qori_account_details">Datos de la cuenta</string>
+    <string name="qori_preferences">Preferencias</string>
+    <string name="qori_login_brand">Finanzas personales</string>
+    <string name="qori_group_members_count">Integrantes activos · %1$d</string>
 </resources>

@@ -1,5 +1,11 @@
 package com.qori.app.ui.screens
 
+import com.qori.app.ui.EstadoVacioQori
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material3.HorizontalDivider
+import com.qori.app.ui.AtajoQori
 import com.qori.app.ui.IconoQori
 import com.qori.app.ui.TituloQori
 import com.qori.app.ui.AccesoQori
@@ -88,19 +94,24 @@ internal fun PlanificarScreen(
         TituloQori(stringResource(R.string.ui_planificar), stringResource(R.string.qori_plan_overview))
         AccesoQori(stringResource(R.string.ui_presupuestos), R.drawable.ic_qori_nav_cuentas,
             onPresupuestos, Modifier.fillMaxWidth(), stringResource(R.string.qori_plan_budget), destacado = true)
-        AccesoQori(stringResource(R.string.goals_title), R.drawable.ic_qori_nav_inicio,
-            onMetas, Modifier.fillMaxWidth(), stringResource(R.string.qori_plan_goals), secundario = true)
-        AccesoQori(stringResource(R.string.agenda_titulo), R.drawable.ic_qori_nav_planificar,
-            onAgenda, Modifier.fillMaxWidth(), stringResource(R.string.qori_plan_agenda))
-        AccesoQori(stringResource(R.string.alertas_titulo), R.drawable.ic_qori_archivo,
-            onAlertas, Modifier.fillMaxWidth(), stringResource(R.string.qori_plan_alerts))
-        AccesoQori(stringResource(R.string.reportes_titulo), R.drawable.ic_qori_nav_movimientos,
-            onReportes, Modifier.fillMaxWidth(), stringResource(R.string.qori_plan_reports))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AtajoQori(stringResource(R.string.goals_title), R.drawable.ic_qori_nav_inicio,
+                onMetas, Modifier.weight(1f), stringResource(R.string.qori_plan_goals), secundario = true)
+            AtajoQori(stringResource(R.string.agenda_titulo), R.drawable.ic_qori_nav_planificar,
+                onAgenda, Modifier.weight(1f), stringResource(R.string.qori_plan_agenda))
+        }
+        TarjetaQori(relleno = PaddingValues(0.dp)) {
+            AccesoQori(stringResource(R.string.alertas_titulo), R.drawable.ic_qori_archivo,
+                onAlertas, Modifier.fillMaxWidth(), stringResource(R.string.qori_plan_alerts))
+            AccesoQori(stringResource(R.string.reportes_titulo), R.drawable.ic_qori_nav_movimientos,
+                onReportes, Modifier.fillMaxWidth(), stringResource(R.string.qori_plan_reports))
+        }
     }
 }
 
 // Compone la pantalla de presupuestos con el estado disponible y conecta las acciones del usuario.
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 internal fun PresupuestosScreen(
     token: String,
     modelo: PresupuestosViewModel,
@@ -110,7 +121,7 @@ internal fun PresupuestosScreen(
     onArchivados: () -> Unit = {},
     archivados: Boolean = false
 ) {
-    var presupuestoConsultado by remember(archivados) { mutableStateOf<PresupuestoResponse?>(null) }
+    var presupuestoConsultado by remember(archivados, token) { mutableStateOf<String?>(null) }
     var porConfirmar by remember(archivados) { mutableStateOf<PresupuestoResponse?>(null) }
     var aviso by remember(archivados) { mutableStateOf<String?>(null) }
     val presupuestos = if (archivados) modelo.presupuestosArchivados else modelo.presupuestosActivos
@@ -126,7 +137,16 @@ internal fun PresupuestosScreen(
         }
     }
 
-    BackHandler { if (!modelo.guardando) onBack() }
+    val cerrarEjecucion = {
+        presupuestoConsultado = null
+        modelo.cerrarEjecucion()
+    }
+    DisposableEffect(modelo, token, archivados) { onDispose { modelo.cerrarEjecucion() } }
+    BackHandler {
+        if (!modelo.guardando) {
+            if (presupuestoConsultado != null) cerrarEjecucion() else onBack()
+        }
+    }
     LaunchedEffect(token) { modelo.cargarSiHaceFalta(token) }
     val mensajeRestaurado = stringResource(R.string.ui_presupuesto_restaurado)
     val mensajeDesactivado = stringResource(R.string.ui_presupuesto_desactivado)
@@ -141,15 +161,6 @@ internal fun PresupuestosScreen(
                 modelo.consumirDesactivado()
             }
         }
-    }
-
-    presupuestoConsultado?.let { presupuesto ->
-        EjecucionPresupuestoDialog(
-            presupuesto = presupuesto,
-            modelo = modelo,
-            token = token,
-            onCerrar = { presupuestoConsultado = null }
-        )
     }
 
     porConfirmar?.let { presupuesto ->
@@ -225,30 +236,53 @@ internal fun PresupuestosScreen(
             }
             presupuestos == null -> item { CircularProgressIndicator() }
             presupuestos.isEmpty() -> item {
-                Text(if (archivados) stringResource(R.string.ui_todavia_no_tienes_presupuestos_archivados) else stringResource(R.string.ui_todavia_no_tienes_presupuestos))
+                EstadoVacioQori(
+                    stringResource(if (archivados) R.string.ui_todavia_no_tienes_presupuestos_archivados else R.string.ui_todavia_no_tienes_presupuestos),
+                    R.drawable.ic_qori_nav_cuentas
+                )
             }
             else -> items(presupuestos, key = { it.id }) { presupuesto ->
-                TarjetaQori {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                val expandido = presupuesto.id == presupuestoConsultado
+                val tema = MaterialTheme.colorScheme
+                TarjetaQori(relleno = PaddingValues(horizontal = 14.dp, vertical = 10.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         IconoQori(if (archivados) R.drawable.ic_qori_archivo else R.drawable.ic_qori_nav_cuentas)
-                        Text(presupuesto.nombreCategoria(), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                        Column(Modifier.weight(1f)) {
+                            Text(presupuesto.nombreCategoria(), style = MaterialTheme.typography.titleMedium)
+                            Text(nombreMesPresupuesto(YearMonth.parse(presupuesto.inicioMes.take(7)), idioma),
+                                style = MaterialTheme.typography.bodySmall, color = tema.onSurfaceVariant)
+                        }
                     }
-                    Text(nombreMesPresupuesto(YearMonth.parse(presupuesto.inicioMes.take(7)), idioma))
-                    Text(presupuesto.nombreAmbito())
-                    Text(stringResource(R.string.budget_amount_value, formatoImporte.format(presupuesto.limite), presupuesto.moneda),
-                        style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(presupuesto.nombreAmbito(), Modifier.weight(1f),
+                            style = MaterialTheme.typography.bodySmall, color = tema.onSurfaceVariant)
+                        Text(stringResource(R.string.budget_amount_value, formatoImporte.format(presupuesto.limite), presupuesto.moneda),
+                            style = MaterialTheme.typography.titleSmall, color = tema.primary)
+                    }
                     if (archivados) Text(stringResource(R.string.ui_desactivado))
-                    TextButton(onClick = { presupuestoConsultado = presupuesto }, enabled = !modelo.guardando) {
-                        Text(stringResource(R.string.budget_execution_open))
+                    if (expandido) {
+                        HorizontalDivider(color = tema.outlineVariant)
+                        EjecucionPresupuesto(presupuesto, modelo, token)
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (!archivados) {
-                            TextButton(onClick = { onEditar(presupuesto) }, enabled = !modelo.guardando) {
-                                Text(stringResource(R.string.ui_editar))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        TextButton(onClick = {
+                            if (expandido) cerrarEjecucion()
+                            else {
+                                modelo.cargarEjecucion(token, presupuesto)
+                                presupuestoConsultado = presupuesto.id
                             }
+                        }, enabled = !modelo.guardando) {
+                            Text(stringResource(if (expandido) R.string.budget_execution_close else R.string.budget_execution_open))
+                        }
+                        if (!archivados) {
+                            TextButton(onClick = {
+                                cerrarEjecucion()
+                                onEditar(presupuesto)
+                            }, enabled = !modelo.guardando) { Text(stringResource(R.string.ui_editar)) }
                         }
                         TextButton(
                             onClick = {
+                                cerrarEjecucion()
                                 aviso = null
                                 if (archivados) modelo.limpiarErrorRestauracion()
                                 else modelo.limpiarErrorDesactivacion()

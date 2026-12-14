@@ -1,5 +1,7 @@
 package com.qori.app.ui.screens
 
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import com.qori.app.ui.ColoresFiltroQori
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Box
@@ -26,6 +28,7 @@ import com.qori.app.viewmodel.ProfileViewModel
 // "HU 12 aquí empieza"
 // Compone la pantalla de perfil con el estado disponible y conecta las acciones del usuario.
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 fun ProfileScreen(
     token: String,
     correo: String,
@@ -93,33 +96,34 @@ fun ProfileScreen(
                     }
                 }
             }
-            OutlinedTextField(
-                value = nombre,
-                onValueChange = profileViewModel::cambiarNombre,
-                label = { Text(stringResource(R.string.profile_name)) },
-                singleLine = true,
-                enabled = !guardando,
-                modifier = Modifier.fillMaxWidth()
-            )
-            OutlinedTextField(
-                value = correo,
-                onValueChange = {},
-                label = { Text(stringResource(R.string.profile_email)) },
-                singleLine = true,
-                enabled = false,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            Text(stringResource(R.string.profile_language), style = MaterialTheme.typography.labelLarge)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(idioma == "es", { profileViewModel.cambiarIdioma("es") }, { Text("Español") }, enabled = !guardando, colors = ColoresFiltroQori())
-                FilterChip(idioma == "en", { profileViewModel.cambiarIdioma("en") }, { Text("English") }, enabled = !guardando, colors = ColoresFiltroQori())
+            TarjetaQori {
+                Text(stringResource(R.string.qori_account_details), style = MaterialTheme.typography.titleMedium)
+                OutlinedTextField(
+                    value = nombre,
+                    onValueChange = profileViewModel::cambiarNombre,
+                    label = { Text(stringResource(R.string.profile_name)) },
+                    singleLine = true,
+                    enabled = !guardando,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
-
-            Text(stringResource(R.string.profile_currency), style = MaterialTheme.typography.labelLarge)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(moneda == "PEN", { profileViewModel.cambiarMoneda("PEN") }, { Text(stringResource(R.string.currency_soles)) }, enabled = !guardando, colors = ColoresFiltroQori())
-                FilterChip(moneda == "USD", { profileViewModel.cambiarMoneda("USD") }, { Text(stringResource(R.string.currency_dollars)) }, enabled = !guardando, colors = ColoresFiltroQori())
+            TarjetaQori {
+                Text(stringResource(R.string.qori_preferences), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.profile_language), style = MaterialTheme.typography.labelLarge)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(idioma == "es", { profileViewModel.cambiarIdioma("es") }, { Text("Español") },
+                        enabled = !guardando, colors = ColoresFiltroQori())
+                    FilterChip(idioma == "en", { profileViewModel.cambiarIdioma("en") }, { Text("English") },
+                        enabled = !guardando, colors = ColoresFiltroQori())
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Text(stringResource(R.string.profile_currency), style = MaterialTheme.typography.labelLarge)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(moneda == "PEN", { profileViewModel.cambiarMoneda("PEN") },
+                        { Text(stringResource(R.string.currency_soles)) }, enabled = !guardando, colors = ColoresFiltroQori())
+                    FilterChip(moneda == "USD", { profileViewModel.cambiarMoneda("USD") },
+                        { Text(stringResource(R.string.currency_dollars)) }, enabled = !guardando, colors = ColoresFiltroQori())
+                }
             }
 
             if (error.isNotEmpty()) Text(mensajeQori(error), color = MaterialTheme.colorScheme.error)

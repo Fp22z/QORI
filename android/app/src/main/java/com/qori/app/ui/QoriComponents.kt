@@ -1,5 +1,10 @@
 package com.qori.app.ui
 
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -44,6 +49,7 @@ internal fun TituloQori(titulo: String, detalle: String? = null) {
 internal fun TarjetaQori(
     modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.surface,
+    relleno: PaddingValues = PaddingValues(16.dp),
     contenido: @Composable ColumnScope.() -> Unit
 ) {
     Card(
@@ -53,7 +59,7 @@ internal fun TarjetaQori(
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Column(
-            Modifier.fillMaxWidth().padding(16.dp),
+            Modifier.fillMaxWidth().padding(relleno),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             content = contenido
         )
@@ -136,3 +142,39 @@ internal fun ColoresFiltroQori() = FilterChipDefaults.filterChipColors(
     selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
     selectedTrailingIconColor = MaterialTheme.colorScheme.onPrimaryContainer
 )
+
+@Composable
+internal fun AtajoQori(
+    titulo: String,
+    @DrawableRes icono: Int,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    detalle: String? = null,
+    secundario: Boolean = false,
+    enabled: Boolean = true
+) {
+    val tema = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick, enabled = enabled, modifier = modifier,
+        shape = MaterialTheme.shapes.large, color = tema.surface,
+        border = BorderStroke(1.dp, tema.outlineVariant)
+    ) {
+        Column(
+            Modifier.heightIn(min = 80.dp).padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            IconoQori(icono, secundario)
+            Text(titulo, style = MaterialTheme.typography.titleSmall)
+            detalle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = tema.onSurfaceVariant) }
+        }
+    }
+}
+
+@Composable
+internal fun AccionIconoQori(simbolo: String, etiqueta: String, onClick: () -> Unit, enabled: Boolean = true) {
+    IconButton(
+        onClick = onClick, enabled = enabled, modifier = Modifier.semantics { contentDescription = etiqueta }
+    ) {
+        Text(simbolo, Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.titleLarge)
+    }
+}

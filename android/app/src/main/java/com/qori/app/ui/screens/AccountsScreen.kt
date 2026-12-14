@@ -1,5 +1,9 @@
 package com.qori.app.ui.screens
 
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.ui.text.style.TextAlign
+import com.qori.app.ui.AccionIconoQori
 import androidx.compose.ui.Alignment
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -29,6 +33,7 @@ import java.util.Locale
 
 // Compone la pantalla de cuentas con el estado disponible y conecta las acciones del usuario.
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 fun AccountsScreen(
     token: String,
     onBack: () -> Unit,
@@ -102,25 +107,15 @@ fun AccountsScreen(
         }
 
         item(span = { GridItemSpan(maxLineSpan) }) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Button(
-                    onClick = onCreate,
-                    enabled = !ocupado,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Button(onClick = onCreate, enabled = !ocupado) {
                     Text(stringResource(R.string.ui_agregar_cuenta))
                 }
-
                 if (!accounts.isNullOrEmpty()) {
-                    OutlinedButton(
-                        onClick = onIncome,
-                        enabled = !ocupado,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
+                    TextButton(onClick = onIncome, enabled = !ocupado) {
                         Text(stringResource(R.string.ui_registrar_ingreso))
                     }
                 }
-
                 TextButton(onClick = onCategories, enabled = !ocupado) {
                     Text(stringResource(R.string.ui_consultar_categorias))
                 }
@@ -175,78 +170,50 @@ fun AccountsScreen(
             else -> {
                 val current = accounts
 
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    Card(
-                        colors = CardDefaults.cardColors(
-                            containerColor =
-                                MaterialTheme.colorScheme.primaryContainer
-                        )
-                    ) {
-                        Column(
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp)
-                        ) {
-                            Text(
-                                stringResource(R.string.ui_saldo_disponible),
-                                style = MaterialTheme.typography.titleMedium
-                            )
-
-                            current.groupBy { it.currency }
-                                .forEach { (currency, sameCurrency) ->
-                                    Text(
-                                        formatMoney(
-                                            currency,
-                                            sameCurrency.sumOf {
-                                                it.availableBalance.toBigDecimal()
-                                            }
-                                        ),
-                                        style = MaterialTheme.typography.headlineSmall
-                                    )
-
-                                    Text(
-                                        stringResource(R.string.ui_reservado) + formatMoney(
-                                            currency,
-                                            sameCurrency.sumOf {
-                                                it.reservedBalance.toBigDecimal()
-                                            }
-                                        )
-                                    )
+                items(current, key = { it.id }) { account ->
+                    var menu by remember { mutableStateOf(false) }
+                    TarjetaQori(relleno = PaddingValues(horizontal = 12.dp, vertical = 8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            IconoQori(R.drawable.ic_qori_nav_cuentas)
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(account.name, style = MaterialTheme.typography.titleMedium)
+                                Text(account.currency, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Column(Modifier.widthIn(max = 124.dp), horizontalAlignment = Alignment.End) {
+                                Text(formatMoney(account.currency, account.availableBalance.toBigDecimal()),
+                                    textAlign = TextAlign.End, style = MaterialTheme.typography.titleMedium)
+                                Text(stringResource(R.string.ui_disponible), style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Box {
+                                AccionIconoQori("⋮", stringResource(R.string.qori_account_actions),
+                                    onClick = { menu = true }, enabled = !ocupado)
+                                DropdownMenu(expanded = menu && !ocupado, onDismissRequest = { menu = false }) {
+                                    DropdownMenuItem(text = { Text(stringResource(R.string.ui_editar_cuenta)) }, onClick = {
+                                        menu = false
+                                        onEdit(account.id)
+                                    })
+                                    DropdownMenuItem(text = { Text(stringResource(R.string.ui_desactivar_cuenta)) }, onClick = {
+                                        menu = false
+                                        cuentaParaDesactivar = account
+                                    })
                                 }
+                            }
                         }
                     }
                 }
-
-                items(current, key = { it.id }) { account ->
-                    var menu by remember { mutableStateOf(false) }
-                    TarjetaQori {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            IconoQori(R.drawable.ic_qori_nav_cuentas)
-                            Column(Modifier.weight(1f)) {
-                                Text(account.name, style = MaterialTheme.typography.titleMedium)
-                                Text(account.currency, style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
-                        Text(
-                            formatMoney(account.currency, account.availableBalance.toBigDecimal()),
-                            style = MaterialTheme.typography.titleLarge
-                        )
-                        Text(stringResource(R.string.ui_disponible), style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Box {
-                            TextButton(onClick = { menu = true }, enabled = !ocupado) {
-                                Text(stringResource(R.string.qori_account_actions))
-                            }
-                            DropdownMenu(expanded = menu && !ocupado, onDismissRequest = { menu = false }) {
-                                DropdownMenuItem(text = { Text(stringResource(R.string.ui_editar_cuenta)) }, onClick = {
-                                    menu = false
-                                    onEdit(account.id)
-                                })
-                                DropdownMenuItem(text = { Text(stringResource(R.string.ui_desactivar_cuenta)) }, onClick = {
-                                    menu = false
-                                    cuentaParaDesactivar = account
-                                })
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    TarjetaQori(color = MaterialTheme.colorScheme.primaryContainer) {
+                        Text(stringResource(R.string.ui_saldo_disponible), style = MaterialTheme.typography.titleSmall)
+                        current.groupBy { it.currency }.forEach { (currency, sameCurrency) ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically) {
+                                Text(formatMoney(currency, sameCurrency.sumOf { it.availableBalance.toBigDecimal() }),
+                                    Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                                Text(stringResource(R.string.ui_reservado) +
+                                    formatMoney(currency, sameCurrency.sumOf { it.reservedBalance.toBigDecimal() }),
+                                    Modifier.weight(1f), textAlign = TextAlign.End, style = MaterialTheme.typography.bodySmall)
                             }
                         }
                     }

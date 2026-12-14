@@ -1,5 +1,12 @@
 package com.qori.app.ui.screens
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import com.qori.app.ui.AccionIconoQori
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.Surface
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.Alignment
 import com.qori.app.ui.TituloQori
 import com.qori.app.ui.TarjetaQori
@@ -84,9 +91,16 @@ internal fun GruposScreen(token: String, modelo: GruposViewModel, volverInicio: 
                     Text(stringResource(R.string.profile_back))
                 }
             }
-            TituloQori(detalle?.nombre ?: stringResource(R.string.ui_grupos))
-            TextButton(onClick = { modelo.cargar(token) }, enabled = !modelo.guardando) {
-                Text(stringResource(R.string.ui_actualizar))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    TituloQori(detalle?.nombre ?: stringResource(R.string.ui_grupos))
+                    if (detalle != null) Text(
+                        stringResource(R.string.qori_group_members_count, detalle.participantes.count { it.estado == "ACTIVE" }),
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                AccionIconoQori("↻", stringResource(R.string.ui_actualizar),
+                    onClick = { modelo.cargar(token) }, enabled = !modelo.guardando)
             }
         }
         if (modelo.cargando) item { CircularProgressIndicator() }
@@ -109,13 +123,9 @@ internal fun GruposScreen(token: String, modelo: GruposViewModel, volverInicio: 
                 item { EstadoVacioQori(stringResource(R.string.group_empty), R.drawable.ic_qori_nav_grupos) }
             }
             items(grupos, key = { it.id }) { grupo ->
-                TarjetaQori {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        IconoQori(R.drawable.ic_qori_nav_grupos)
-                        Text(grupo.nombre, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                    }
-                    if (grupo.membresia == "INVITED") {
-                        Text(stringResource(R.string.group_invitation))
+                if (grupo.membresia == "INVITED") {
+                    TarjetaQori {
+                        CabeceraGrupo(grupo.nombre, stringResource(R.string.group_invitation))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             TextButton(onClick = { modelo.responder(token, grupo.id, true) }, enabled = !modelo.guardando) {
                                 Text(stringResource(R.string.group_accept))
@@ -124,9 +134,19 @@ internal fun GruposScreen(token: String, modelo: GruposViewModel, volverInicio: 
                                 Text(stringResource(R.string.group_decline))
                             }
                         }
-                    } else {
-                        TextButton(onClick = { modelo.abrir(token, grupo.id) }, enabled = !modelo.guardando) {
-                            Text(stringResource(R.string.group_open))
+                    }
+                } else {
+                    val rol = stringResource(if (grupo.rol == "OWNER") R.string.group_owner else R.string.group_member)
+                    Surface(
+                        onClick = { modelo.abrir(token, grupo.id) }, enabled = !modelo.guardando,
+                        modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    ) {
+                        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Column(Modifier.weight(1f)) { CabeceraGrupo(grupo.nombre, rol) }
+                            Text("›", Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.titleLarge)
                         }
                     }
                 }
@@ -210,3 +230,13 @@ internal fun GruposScreen(token: String, modelo: GruposViewModel, volverInicio: 
     }
 }
 
+@Composable
+private fun CabeceraGrupo(nombre: String, detalle: String) {
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconoQori(R.drawable.ic_qori_nav_grupos)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(nombre, style = MaterialTheme.typography.titleMedium)
+            Text(detalle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}

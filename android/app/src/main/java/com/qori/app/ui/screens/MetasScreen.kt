@@ -1,5 +1,8 @@
 package com.qori.app.ui.screens
 
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.ui.Alignment
 import com.qori.app.ui.TituloQori
 import com.qori.app.ui.TarjetaQori
@@ -49,6 +52,7 @@ import java.util.Locale
 // "HU 24 aquí empieza"
 // Compone la pantalla de metas con el estado disponible y conecta las acciones del usuario.
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 internal fun MetasScreen(
     token: String,
     modelo: MetasViewModel,
@@ -123,35 +127,48 @@ internal fun MetasScreen(
             lista == null -> item { CircularProgressIndicator() }
             lista.isEmpty() -> item { EstadoVacioQori(stringResource(R.string.goals_empty), R.drawable.ic_qori_nav_inicio) }
             else -> items(lista, key = { it.id }) { meta ->
-                TarjetaQori {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                val tema = MaterialTheme.colorScheme
+                val reservado = meta.reservado
+                val porcentaje = meta.porcentaje
+                TarjetaQori(color = tema.secondaryContainer, relleno = PaddingValues(horizontal = 14.dp, vertical = 12.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         IconoQori(R.drawable.ic_qori_nav_inicio, secundario = true)
-                        Text(meta.nombre, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                        Text(meta.nombre, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
+                            color = tema.onSecondaryContainer)
+                        if (porcentaje != null) {
+                            Text("${formato.format(porcentaje)} %", style = MaterialTheme.typography.titleLarge,
+                                color = tema.secondary)
+                        }
                     }
-                    Text(stringResource(R.string.goals_target_value, formato.format(meta.objetivo), meta.moneda))
-                    // "HU 26 aquí empieza"
-                    val reservado = meta.reservado
-                    val porcentaje = meta.porcentaje
-                    if (reservado != null && porcentaje != null) {
-                        Text(stringResource(R.string.goals_reserved_value, formato.format(reservado), meta.moneda))
-                        Text(stringResource(R.string.goals_progress_value, formato.format(porcentaje)))
-                        ProgresoQori(porcentaje.toFloat() / 100f, MaterialTheme.colorScheme.secondary)
-                    }
-                    if (meta.estado == "ACTIVE") {
-                        Button(onClick = {
-                            mostrarGuardado = false
-                            metaParaReserva = meta
-                        }) { Text(stringResource(R.string.goals_reserve)) }
-                    }
-                    if (meta.estado == "ACTIVE" || meta.estado == "PAUSED") {
-                        TextButton(onClick = {
-                            seleccionada = meta
-                            mostrarGuardado = false
-                            modelo.limpiarErrorFormulario()
-                            formularioAbierto = true
-                        }) { Text(stringResource(R.string.goals_edit)) }
+                    if (reservado != null) Text(
+                        stringResource(R.string.goals_reserved_value, formato.format(reservado), meta.moneda),
+                        style = MaterialTheme.typography.titleSmall, color = tema.onSecondaryContainer
+                    )
+                    Text(stringResource(R.string.goals_target_value, formato.format(meta.objetivo), meta.moneda),
+                        style = MaterialTheme.typography.bodySmall, color = tema.onSecondaryContainer)
+                    if (porcentaje != null) ProgresoQori(porcentaje.toFloat() / 100f, tema.secondary)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        if (meta.estado == "ACTIVE") {
+                            Button(onClick = {
+                                mostrarGuardado = false
+                                metaParaReserva = meta
+                            }, colors = ButtonDefaults.buttonColors(containerColor = tema.secondary, contentColor = tema.onSecondary)) {
+                                Text(stringResource(R.string.goals_reserve))
+                            }
+                        }
+                        if (meta.estado == "ACTIVE" || meta.estado == "PAUSED") {
+                            TextButton(onClick = {
+                                seleccionada = meta
+                                mostrarGuardado = false
+                                modelo.limpiarErrorFormulario()
+                                formularioAbierto = true
+                            }, colors = ButtonDefaults.textButtonColors(contentColor = tema.onSecondaryContainer)) {
+                                Text(stringResource(R.string.goals_edit))
+                            }
+                        }
                     }
                 }
+
             }
         }
     }
