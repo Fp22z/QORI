@@ -3,7 +3,6 @@ package com.qori.app.ui.screens
 import com.qori.app.ui.mensajeQori
 import androidx.compose.ui.res.stringResource
 import com.qori.app.R
-import android.app.DatePickerDialog
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -12,7 +11,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -35,7 +33,7 @@ fun CreateAccountScreen(
     var balance by remember { mutableStateOf("") }
     var openingDate by remember { mutableStateOf<LocalDate?>(null) }
 
-    val context = LocalContext.current
+    val seleccionarFecha = rememberSelectorFecha()
 
     val saving = createAccountViewModel.saving
     val error = createAccountViewModel.error
@@ -127,19 +125,7 @@ fun CreateAccountScreen(
                 val initialDate = openingDate
                     ?: LocalDate.now(ZoneId.of("America/Lima"))
 
-                DatePickerDialog(
-                    context,
-                    { _, year, month, day ->
-                        openingDate = LocalDate.of(
-                            year,
-                            month + 1,
-                            day
-                        )
-                    },
-                    initialDate.year,
-                    initialDate.monthValue - 1,
-                    initialDate.dayOfMonth
-                ).show()
+                seleccionarFecha(initialDate) { openingDate = it }
             }
         ) {
             Text(

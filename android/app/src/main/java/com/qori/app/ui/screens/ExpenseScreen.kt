@@ -3,7 +3,6 @@ package com.qori.app.ui.screens
 import com.qori.app.ui.mensajeQori
 import androidx.compose.ui.res.stringResource
 import com.qori.app.R
-import android.app.DatePickerDialog
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -13,7 +12,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.qori.app.viewmodel.ExpenseViewModel
@@ -32,7 +30,7 @@ fun ExpenseScreen(
     onSaved: () -> Unit,
     expenseViewModel: ExpenseViewModel
 ) {
-    val context = LocalContext.current
+    val seleccionarFecha = rememberSelectorFecha()
     val today = LocalDate.now(ZoneId.of("America/Lima"))
 
     var accountId by rememberSaveable { mutableStateOf("") }
@@ -161,21 +159,7 @@ fun ExpenseScreen(
                     modifier = Modifier.fillMaxWidth(),
                     enabled = editable,
                     onClick = {
-                        val selected = LocalDate.parse(date)
-
-                        DatePickerDialog(
-                            context,
-                            { _, year, month, day ->
-                                date = LocalDate.of(
-                                    year,
-                                    month + 1,
-                                    day
-                                ).toString()
-                            },
-                            selected.year,
-                            selected.monthValue - 1,
-                            selected.dayOfMonth
-                        ).show()
+                        seleccionarFecha(LocalDate.parse(date)) { date = it.toString() }
                     }
                 ) {
                     Text(

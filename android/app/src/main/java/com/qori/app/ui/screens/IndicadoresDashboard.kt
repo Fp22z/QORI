@@ -4,7 +4,6 @@ import com.qori.app.ui.mensajeQori
 import androidx.compose.ui.res.stringResource
 import com.qori.app.R
 
-import android.app.DatePickerDialog
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,7 +21,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,7 +28,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.unit.dp
 import com.qori.app.viewmodel.DashboardViewModel
@@ -130,13 +127,8 @@ private fun etiquetaPeriodo(periodo: PeriodoDashboard): String = stringResource(
 // Presenta la fecha del indicador y permite cambiarla mediante la acción recibida.
 @Composable
 private fun FechaIndicador(etiqueta: String, fecha: LocalDate, seleccionar: (LocalDate) -> Unit) {
-    val contexto = LocalContext.current
-    var dialogo by remember { mutableStateOf<DatePickerDialog?>(null) }
-    DisposableEffect(Unit) { onDispose { dialogo?.dismiss() } }
-    OutlinedButton(onClick = {
-        dialogo = DatePickerDialog(
-            contexto, { _, anio, mes, dia -> seleccionar(LocalDate.of(anio, mes + 1, dia)) },
-            fecha.year, fecha.monthValue - 1, fecha.dayOfMonth
-        ).also { it.show() }
-    }) { Text("$etiqueta: ${fecha.format(formatoFechaIndicador)}") }
+    val seleccionarFecha = rememberSelectorFecha()
+    OutlinedButton(onClick = { seleccionarFecha(fecha, seleccionar) }) {
+        Text("$etiqueta: ${fecha.format(formatoFechaIndicador)}")
+    }
 }

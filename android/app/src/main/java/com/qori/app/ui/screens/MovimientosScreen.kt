@@ -3,7 +3,6 @@ package com.qori.app.ui.screens
 import com.qori.app.ui.mensajeQori
 import androidx.compose.ui.res.stringResource
 import com.qori.app.R
-import android.app.DatePickerDialog
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -26,14 +25,12 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.qori.app.data.model.FiltrosHistorial
 import com.qori.app.data.model.MovimientoHistorial
@@ -211,19 +208,11 @@ private fun FiltroLista(
 // Permite elegir o limpiar la fecha usada para filtrar los movimientos.
 @Composable
 private fun FiltroFecha(etiqueta: String, fecha: LocalDate?, onCambiar: (LocalDate?) -> Unit) {
-    val contexto = LocalContext.current
-    var selector by remember { mutableStateOf<DatePickerDialog?>(null) }
-    DisposableEffect(Unit) {
-        onDispose { selector?.dismiss() }
-    }
+    val seleccionarFecha = rememberSelectorFecha()
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton(onClick = {
             val inicial = fecha ?: LocalDate.now(ZoneId.of("America/Lima"))
-            selector = DatePickerDialog(
-                contexto,
-                { _, anio, mes, dia -> onCambiar(LocalDate.of(anio, mes + 1, dia)) },
-                inicial.year, inicial.monthValue - 1, inicial.dayOfMonth
-            ).also { it.show() }
+            seleccionarFecha(inicial) { onCambiar(it) }
         }) { Text("$etiqueta: ${fecha?.format(formatoFecha) ?: stringResource(R.string.ui_cualquier_fecha)}") }
         if (fecha != null) {
             TextButton(onClick = { onCambiar(null) }) { Text(stringResource(R.string.ui_quitar)) }
